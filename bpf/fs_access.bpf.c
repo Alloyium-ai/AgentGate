@@ -266,16 +266,19 @@ static __always_inline int mutation_denied(__u64 domain,struct state *p,__u32 op
 static __always_inline int child_decision(struct scratch *s,__u64 domain,struct state *p,
     struct path *dir,struct dentry *dentry,__u32 operation)
 {
-    long length=bpf_d_path(dir,s->path,PATH_BYTES);
-    if(length<=0 || length>PATH_BYTES || s->path[0]!='/')return mutation_denied(domain,p,operation,3);
-    __u32 off=length-1;               // index of the terminating NUL
-    if(off>PATH_TAIL)return mutation_denied(domain,p,operation,3);
-    if(off>1){s->path[off&(PATH_BYTES-1)]='/';off++;}
-    else off=1;                       // dir is "/": the name follows directly
+    // bpf_d_path counts the NUL. Keep the full-width return value through
+    // the bounds check. An unsigned comparison also rejects negative errors.
+    __u64 length=bpf_d_path(dir,s->path,PATH_BYTES);
+    if(length<2 || length>PATH_TAIL+1 || s->path[0]!='/')return mutation_denied(domain,p,operation,3);
+    __u64 off=length;
+    if(length==2)off=1;               // dir is "/": replace its NUL
+    else s->path[length-1]='/';       // replace the parent's NUL with the separator
     const unsigned char *name=BPF_CORE_READ(dentry,d_name.name);
     if(!name)return mutation_denied(domain,p,operation,3);
-    off&=PATH_BYTES-1;
-    if(off>PATH_TAIL+1)return mutation_denied(domain,p,operation,3);
+    // Check the exact offset passed to the helper, after both branches.
+    // Keep clang from folding this into a different, earlier range check.
+    barrier_var(off);
+    if(off<1 || off>PATH_TAIL+1)return mutation_denied(domain,p,operation,3);
     long copied=bpf_probe_read_kernel_str(&s->path[off],NAME_BYTES,name);
     if(copied<=1)return mutation_denied(domain,p,operation,3);
     return evaluate(s,domain,p,operation);

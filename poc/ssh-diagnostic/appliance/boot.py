@@ -24,7 +24,7 @@ def seed():
             'users': [{'name': 'root', 'lock_passwd': True, 'ssh_authorized_keys': [public]}],
             'ssh_deletekeys': False,
             'ssh_keys': {'ed25519_private': private, 'ed25519_public': host_public},
-            'package_update': True, 'packages': ['docker.io'],
+            'package_update': True, 'packages': ['docker.io', 'docker-buildx'],
             'write_files': [
                 {'path': '/etc/alloyium-disposable-vm', 'permissions': '0444',
                  'content': 'kernel-poc-' + config['name']},

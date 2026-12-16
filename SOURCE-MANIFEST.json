@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:ac869babef9a3e8cc887aea8c31cfd7233e02f3017e4e72bd62bc6cc8b0a0593",
-  "source_sha256": "ac869babef9a3e8cc887aea8c31cfd7233e02f3017e4e72bd62bc6cc8b0a0593",
+  "source_id": "agentgate-community-sha256:e5312e63e481fec0c7b29414a04a45b1235377a14e9b00519b72aaa738a70340",
+  "source_sha256": "e5312e63e481fec0c7b29414a04a45b1235377a14e9b00519b72aaa738a70340",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -28,8 +28,8 @@
     },
     {
       "path": "bpf/fs_access.bpf.c",
-      "bytes": 29410,
-      "sha256": "106d6beac127445dcf3dd4d159d5a028db088d24bb65a77577fa4d054068df1d"
+      "bytes": 29626,
+      "sha256": "9708a50efe4dace4279caef2891c8aa2a21a7948ed4ab292d68238a7f305977f"
     },
     {
       "path": "bpf/network_abi.h",
@@ -269,7 +269,7 @@
     {
       "path": "COMPONENT-LICENSES.json",
       "bytes": 113560,
-      "sha256": "e0c28c01db7410a451d6571f98f222a2afadbe11ce30719300c070ef9ee77d29"
+      "sha256": "f63713f57171548e9edbe33ea8c0aa2c6593ceaa98083b9e0f607d23568c1032"
     },
     {
       "path": "compose.yaml",
@@ -4033,8 +4033,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/appliance/boot.py",
-      "bytes": 3610,
-      "sha256": "7475a5fbae700680ff2d256893cde13aeb11cbbc618e2ed7ba97993158eb5f8e"
+      "bytes": 3627,
+      "sha256": "46e6cbddd820c035c5eab7af8d12f76ace75c425811cfd5f5cfbb96d6141b6f4"
     },
     {
       "path": "poc/ssh-diagnostic/appliance/Dockerfile",
@@ -4173,8 +4173,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/test_appliance.py",
-      "bytes": 10843,
-      "sha256": "e8b73e3611196577c835ced31da6358187a69ff95593bc9acb778a413d0dc831"
+      "bytes": 10899,
+      "sha256": "7bf36f648d1b150f0df72967d6c3de7d8777619778de9bb71baf6939f7c47a0d"
     },
     {
       "path": "poc/ssh-diagnostic/test_gateway.py",
@@ -5086,7 +5086,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "0ce4cad1b30f220d2f2bb1296dd6159d1d06f4b94b6df5bb928b0fb9d1524198"
+      "sha256": "00c1a6d51765dd69a31822aa299bf947b49c6934ad3ed94f98da902954a2a15a"
     }
   ]
 }

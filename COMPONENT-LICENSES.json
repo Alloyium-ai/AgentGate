@@ -73,7 +73,7 @@
       "path": "bpf/fs_access.bpf.c",
       "kind": "BPF",
       "license": "GPL-2.0-only",
-      "preserved_sha256": "106d6beac127445dcf3dd4d159d5a028db088d24bb65a77577fa4d054068df1d"
+      "preserved_sha256": "9708a50efe4dace4279caef2891c8aa2a21a7948ed4ab292d68238a7f305977f"
     },
     {
       "path": "bpf/network_abi.h",

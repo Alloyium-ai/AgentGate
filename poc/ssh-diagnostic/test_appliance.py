@@ -88,6 +88,7 @@ class ApplianceTest(unittest.TestCase):
         data=json.loads(text.split('\n',1)[1]);self.assertEqual(data['ssh_keys']['ed25519_private'],'PRIVATE\nKEY\n')
         self.assertEqual(data['users'][0]['ssh_authorized_keys'],['ssh-ed25519 management'])
         self.assertIn('docker.io',data['packages'])
+        self.assertIn('docker-buildx',data['packages'])
 
     def test_guest_archive_root_custody_preserves_private_mode(self):
         import tarfile
