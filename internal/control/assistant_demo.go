@@ -159,6 +159,9 @@ func (s *Server) demoInfo(c call, p Profile, v ProfileVersion) (demoContext, err
 }
 
 func (s *Server) demoOffer(c call, in AssistantInput, i assistantIntent, prior assistantReply) (assistantReply, error) {
+	if i.Tool == "launch_options" && s.Assistant != nil && s.Assistant.live.canRun(c.Operation) {
+		return assistantReply{Kind: "input", Title: "Run a guarded demo", Message: "Type “launch a demo agent” to run the test agent on demo-sandbox with demo-locked v1. Use /demo PROFILE for an in-memory policy simulation."}, nil
+	}
 	// A failed live deployment can offer a separate demo, but never silently
 	// substitute it for the requested workload.
 	p, v, err := s.demoProfile(in, i)

@@ -108,7 +108,7 @@ export async function testAssistant(page, shot) {
   );
   await page.setViewportSize({ width: 1440, height: 960 });
   await button("New chat").click();
-  await page.getByRole("button", { name: /Run a demo agent/ }).click();
+  await page.getByRole("button", { name: /Simulate a demo/ }).click();
   await last.getByText("Release notes ready").waitFor();
   await button("New chat").click();
   await enter("password=example-only");

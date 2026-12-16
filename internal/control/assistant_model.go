@@ -22,6 +22,7 @@ import (
 // The model translates text to an intent. It has no AgentGate credentials,
 // HTTP tools, execution loop or authority to approve or run a change.
 type Assistant struct {
+	live                 *liveDemoConfig
 	endpoint, model, key string
 	client               *http.Client
 	slots                chan struct{}
@@ -31,7 +32,11 @@ type Assistant struct {
 // AssistantFromEnv is deployment-only. Model destinations never come from
 // a chat, a launch spec, the browser, or the agent using a bearer token.
 func AssistantFromEnv() (*Assistant, error) {
-	a := &Assistant{model: strings.TrimSpace(os.Getenv("AGENTGATE_AI_MODEL")), slots: make(chan struct{}, 3)}
+	live, err := loadLiveDemo(os.Getenv("AGENTGATE_LIVE_DEMO_FILE"))
+	if err != nil {
+		return nil, err
+	}
+	a := &Assistant{model: strings.TrimSpace(os.Getenv("AGENTGATE_AI_MODEL")), slots: make(chan struct{}, 3), live: live}
 	if path := os.Getenv("AGENTGATE_AI_WORKLOADS_FILE"); path != "" {
 		raw, err := os.ReadFile(path)
 		if err != nil || len(raw) > 1<<20 || hostproto.DecodeStrict(raw, &a.workloads) != nil || len(a.workloads) > 64 {

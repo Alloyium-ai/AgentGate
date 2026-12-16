@@ -45,6 +45,8 @@ type Props = {
   refresh: () => void;
 };
 const bytes = (s: string) => new TextEncoder().encode(s).length;
+const liveCommand =
+  /^(?:(?:please|i want to|can you|i would like to) +)?(?:launch|start|run) +(?:a +|the +)?(?:live +)?demo(?: +agent)?(?: +for me)?[.!?]?$|^\/live-demo$/i;
 const credential =
   /-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:sk-[a-z0-9_-]{10,}|agt(?:enr|api|tok)?_[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{10,}|github_pat_[a-z0-9_]{12,}|eyJ[a-z0-9_-]{8,}\.[a-z0-9_-]{6,}\.|bearer\s+\S{5,})|(?:passw(?:or)?d|api[-_ ]?key|access[-_ ]?token|client[-_ ]?secret|authorization|private[-_ ]?key|cookie|token|secret)["']?\s*(?:[:=]|\bis\s)\s*\S|https?:\/\/[^\s/]+:[^\s/]+@/i;
 const readableError = (e: unknown) =>
@@ -71,7 +73,8 @@ function receipt(data: Record<string, any>) {
 
 export function Assistant({ session, page, popup, close, focus, navigate, refresh }: Props) {
   const active = page || popup;
-  const config = useResource<{ ai: boolean; tools: string[] }>(active ? "assistant" : null);
+  const config = useResource<{ ai: boolean; tools: string[]; live_demo?: boolean }>(active ? "assistant" : null);
+  const canDemo = !!config.data?.live_demo;
   const profiles = useResource<Items<Profile>>(active ? "profiles" : null);
   const name =
     profiles.data?.items?.find((x) => focus.split("/")[1] === x.id || focus.split("/")[1] === x.name)?.name ||
@@ -246,14 +249,28 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
     while (history.length && bytes(JSON.stringify(body)) > 24000) history.shift();
     setTurns((prev) => [...prev.slice(-23), { id, prompt: text, created: Date.now() }]);
     try {
-      const reply = await api<Reply>("assistant", "POST", body, undefined, id, controller.signal);
+      const live = liveCommand.test(text);
+      const reply = await api<Reply>(
+        live ? "assistant/live-demo" : "assistant",
+        "POST",
+        live ? { message: text } : body,
+        undefined,
+        id,
+        controller.signal,
+      );
       if (!controller.signal.aborted) change(id, { reply, created: Date.now() });
     } catch (e) {
       if (e instanceof ApiError && e.code === "assistant_private") {
         setTurns((prev) => prev.filter((t) => t.id !== id));
         setError(e.message);
       } else
-        change(id, { error: controller.signal.aborted ? "Stopped. No changes were submitted." : readableError(e) });
+        change(id, {
+          error: controller.signal.aborted
+            ? liveCommand.test(text)
+              ? "Stopped waiting. Check Launches before retrying."
+              : "Stopped. No changes were submitted."
+            : readableError(e),
+        });
     } finally {
       inFlight.current = undefined;
       locked.current = false;
@@ -283,12 +300,19 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
             : `/grant ${name} deny-web http`,
         }
       : { icon: ShieldCheck, label: "Review profiles", text: ai ? "Show my access profiles" : "/profiles" },
-    {
-      icon: Rocket,
-      label: "Run a demo agent",
-      text: "Draft release notes from sample changes",
-      prompt: "Run a demo agent",
-    },
+    canDemo
+      ? {
+          icon: Rocket,
+          label: "Launch a demo agent",
+          text: "Start a real sandbox and follow the policy decisions",
+          prompt: "Launch a demo agent",
+        }
+      : {
+          icon: Rocket,
+          label: "Simulate a demo",
+          text: "Evaluate a sample workload in memory",
+          prompt: "/demo",
+        },
     { icon: History, label: "Review activity", text: ai ? "Show the five most recent audit events" : "/audit" },
   ];
   const pendingLabel =
@@ -382,11 +406,13 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
             </span>
             <h1>What would you like to do?</h1>
             <p>
-              {ai
-                ? "Ask about access, change a policy or plan a deployment. You review changes before they take effect."
-                : config.loading
-                  ? "Checking your workspace…"
-                  : "Use a local command below. Natural language requires a configured model gateway."}
+              {canDemo
+                ? "Launch a demo agent to watch the host enforce its policy. The demo submits immediately. Other deployments start with a review."
+                : ai
+                  ? "Ask about access, change a policy or plan a deployment. You review changes before they take effect."
+                  : config.loading
+                    ? "Checking your workspace…"
+                    : "Use a local command below. Natural language requires a configured model gateway."}
             </p>
             <div className="ai-examples">
               {examples.map(({ icon: Icon, label, text, prompt }) => (
@@ -428,9 +454,11 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
                     ) : !reply ? (
                       <span className="ai-wait">
                         <LoaderCircle size={16} />
-                        {/^(?:\/demo|run (?:a )?demo)|\bdemo\b/i.test(prompt)
-                          ? "Checking the policy and drafting sample release notes…"
-                          : "Checking your request…"}
+                        {liveCommand.test(prompt)
+                          ? "Preparing a guarded test run…"
+                          : /^(?:\/demo|run (?:a )?demo)|\bdemo\b/i.test(prompt)
+                            ? "Checking the policy and drafting sample release notes…"
+                            : "Checking your request…"}
                       </span>
                     ) : (
                       <>
@@ -439,22 +467,30 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
                             ? status === "applied"
                               ? "Completed"
                               : "Closed preview"
-                            : reply.tool === "demo"
-                              ? "In-app demo"
-                              : reply.kind === "answer" && reply.engine === "model"
-                                ? "AI guidance"
-                                : reply.kind === "review"
-                                  ? "Review required"
-                                  : reply.kind === "secure"
-                                    ? "Protected action"
-                                    : reply.kind === "result"
-                                      ? "Workspace result"
-                                      : reply.kind === "blocked"
-                                        ? "Permission check"
-                                        : "AgentGate"}
+                            : reply.tool === "live_demo"
+                              ? "Host launch"
+                              : reply.tool === "demo"
+                                ? "In-app demo"
+                                : reply.kind === "answer" && reply.engine === "model"
+                                  ? "AI guidance"
+                                  : reply.kind === "review"
+                                    ? "Review required"
+                                    : reply.kind === "secure"
+                                      ? "Protected action"
+                                      : reply.kind === "result"
+                                        ? "Workspace result"
+                                        : reply.kind === "blocked"
+                                          ? "Permission check"
+                                          : "AgentGate"}
                         </div>
                         <h2>{reply.title}</h2>
-                        <AssistantResult reply={reply} navigate={navigate} send={send} busy={!!busy} />
+                        <AssistantResult
+                          reply={reply}
+                          navigate={navigate}
+                          send={send}
+                          busy={!!busy}
+                          canDemo={canDemo}
+                        />
                         {status && (
                           <div className={"ai-status " + status}>
                             {status === "applied" ? <Check size={16} /> : <X size={15} />}

@@ -384,7 +384,7 @@ type resolved struct {
 
 // resolveLaunch turns a validated spec into an effective policy and plan.
 // launchID chooses the broker endpoint of a launch with secrets.
-func (s *Store) resolveLaunch(tx *sql.Tx, spec hostproto.LaunchSpec, canonical []byte, specDigest, requester, launchID string) (resolved, error) {
+func (s *Store) resolveLaunch(tx *sql.Tx, spec hostproto.LaunchSpec, canonical []byte, specDigest, requester, launchID string, demo *liveDemoRun) (resolved, error) {
 	r := resolved{spec: spec, canonical: canonical}
 	target, err := s.targetBy(tx, spec.Target)
 	if err != nil {
@@ -420,6 +420,11 @@ func (s *Store) resolveLaunch(tx *sql.Tx, spec hostproto.LaunchSpec, canonical [
 			return r, fail(422, "profile_version_one", "A launch needs a version two profile; add a version with filesystem and process controls.")
 		}
 		r.profile, r.version = &p, &v
+		// The demo profile's automatic approval is reserved for the
+		// server-built workload. An ordinary spec still needs review.
+		if demo == nil && p.Name == demoProfileName {
+			plan.ApprovalReasons = append(plan.ApprovalReasons, "the demo profile is reserved for the fixed demo job")
+		}
 		plan.Profile = map[string]any{"id": p.ID, "name": p.Name, "version": v.Number, "version_id": v.ID, "digest": v.Digest}
 		if p.ApprovedDigest != "" {
 			plan.Profile["approved_version"], plan.Profile["approved_digest"] = p.ApprovedVersion, p.ApprovedDigest
@@ -581,7 +586,7 @@ func (s *Store) PlanLaunch(op Operation, raw []byte) (any, error) {
 		}
 		// A dry run has no launch id; its broker endpoint (and so its policy
 		// digest) is an example: the created launch gets its own.
-		r, err := s.resolveLaunch(tx, spec, canonical, specDigest, operation.Actor.Subject, "dry-run:"+specDigest)
+		r, err := s.resolveLaunch(tx, spec, canonical, specDigest, operation.Actor.Subject, "dry-run:"+specDigest, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -596,9 +601,24 @@ func (s *Store) PlanLaunch(op Operation, raw []byte) (any, error) {
 // CreateLaunch validates a spec, resolves its plan, records the launch and,
 // when no approval is needed, queues it.
 func (s *Store) CreateLaunch(op Operation, raw []byte) (any, error) {
+	return s.createLaunch(op, raw, nil)
+}
+
+func (s *Store) createLaunch(op Operation, raw []byte, demo *liveDemoRun) (any, error) {
 	op.Action, op.Resource, op.Reason = "launch.created", "launch", "Create a launch from a spec"
+	scope := "launch:write"
+	if demo != nil {
+		if !demo.config.canRun(op) || len(raw) > 0 || op.Idempotency == "" {
+			return nil, fail(403, "demo_access", "A live demo must use an authorized session and the built-in job.")
+		}
+		if !op.Actor.Can(scope) {
+			scope = "policy:write"
+		}
+		op.Reason = "Launch the fixed demo agent"
+		raw = demo.config.spec(demo.strategy)
+	}
 	spec, canonical, specDigest, verr := ValidateLaunchSpec(raw)
-	return s.Mutation(op, "launch:write", true, func(tx *sql.Tx, operation *Operation) (any, error) {
+	return s.Mutation(op, scope, true, func(tx *sql.Tx, operation *Operation) (any, error) {
 		if verr != nil {
 			return nil, verr
 		}
@@ -610,9 +630,15 @@ func (s *Store) CreateLaunch(op Operation, raw []byte) (any, error) {
 			return nil, fail(409, "launch_limit", "Too many launches are active.")
 		}
 		launchID := newID()
-		r, err := s.resolveLaunch(tx, spec, canonical, specDigest, operation.Actor.Subject, launchID)
+		r, err := s.resolveLaunch(tx, spec, canonical, specDigest, operation.Actor.Subject, launchID, demo)
 		if err != nil {
 			return nil, err
+		}
+		if demo != nil {
+			if err = demo.check(tx, r); err != nil {
+				return nil, err
+			}
+			r.plan.Target["demo_host_key_id"] = r.target.HostKeyID
 		}
 		if _, err = tx.Exec("INSERT OR IGNORE INTO launch_specs VALUES(?,?,?)", specDigest, string(canonical), stamp()); err != nil {
 			return nil, err
@@ -659,6 +685,9 @@ func (s *Store) CreateLaunch(op Operation, raw []byte) (any, error) {
 		}
 		plan := r.plan
 		plan.ExpiresAt = out.ExpiresAt
+		if demo != nil {
+			return map[string]any{"launch_id": l.ID, "state": out.State, "target": r.target.Name, "profile": r.profile.Name, "version": r.version.Number, "policy_digest": l.PolicyDigest, "planner": demo.planner, "strategy": demo.strategy}, nil
+		}
 		return map[string]any{"launch": out.Launch, "plan": plan}, nil
 	})
 }
@@ -679,6 +708,9 @@ func (s *Store) queueLaunch(tx *sql.Tx, l *launchRow, plan LaunchPlan, canonical
 	target, err := s.targetBy(tx, l.TargetID)
 	if err != nil || target.State != "active" {
 		return fail(409, "target_unavailable", "The launch target is no longer enrolled and active.")
+	}
+	if pinned := plan.Target["demo_host_key_id"]; pinned != "" && (target.HostKeyID != pinned || !target.Online) {
+		return fail(409, "demo_host", "The reviewed demo host must be online with its original key.")
 	}
 	// The mount roots may have changed since the launch was planned: an
 	// administrator who removed a root (or a host whose operator did) stops

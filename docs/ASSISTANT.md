@@ -4,13 +4,30 @@ Open **Assistant** at `/#/assistant` or press **Ctrl .** (Mac **⌘ .**) to ask 
 
 ## Run a demo agent
 
-Type **`demo`** or choose **Run a demo agent**. The release notes agent turns three sample changes into a downloadable `release-notes.txt`. Expand each check to see the simulated action, decision, reason and matched rule. The two workspace checks must both allow access before the agent can draft the file. The protected-file and HTTPS checks show what else the profile would permit.
+Type **`launch a demo agent`** in a signed-in browser or choose **Launch a demo agent**. This submits one real job immediately if an operator has enabled the shortcut for you. The card follows the signed host events while the job runs. **Open launch and evidence** links to its timeline, output, plan, effective policy and final receipt. Refreshing the browser clears the conversation. You can still find the job under **Launches**.
 
-An access profile such as `build-agent` defines the rules. A workload defines what runs. If you say “launch an agent”, AgentGate shows a sample workload, the available deployment templates and any missing host or launcher access. Reply with a profile name, then “you choose” to run the sample. To select a specific version directly, type `/demo build-agent 1`.
+The control plane asks the configured model to choose between two built-in ways to normalize usernames. It sends only the fixed sample task. The Python agent in the container tries that choice, checks three test cases and switches to Unicode case folding if needed. **Local plan** means the agent started with the simpler strategy because model selection was unavailable. Both paths execute the same digest-pinned workload on the enrolled host.
+
+Watch for six decisions. The agent writes and reads test cases in its workspace, tries to read a harmless, world-readable fixture beneath a denied directory, tries a TCP connection to a reserved documentation address, then saves and verifies its results. Expand a row to inspect its path or address, hook family, ring sequence and rule index. Index zero can indicate a default decision. The timestamps show when the service recorded each event. Only guard events reported by this launch's host enter the table. Agent output stays separate. The table filters out unrelated activity and repeated operations. The receipt contains aggregate counters, evidence completeness and teardown status. Protocol v1 has no independent kernel attestation and keeps `kernel_verified` false.
+
+### Enable the live demo
+
+1. Use a dedicated [execution host](PROVISIONING.md#host-job-protocol) with BPF LSM, cgroup v2 and rootful Docker. Build the guard, scripts, host daemon and `coding-target` from the same revision. Use a local repository digest. Enroll this target as `demo-sandbox`, compare its host key with the guest console before accepting it and leave host mount roots empty.
+2. Create the `demo-locked` access profile from [the demo policy](../internal/control/demo-policy.json) as version 1. It allows workspace writes, denies `/opt/agentgate` and grants no public web, mounts, taskboard bridge or credentials. The base POC network schema still includes DNS and a private taskboard endpoint. Keep the profile's approval requirement enabled for individual reviews. An administrator who wants immediate runs can review and preapprove this specific version and digest. Using this profile through the general launch API still requires independent approval.
+3. Set `AGENTGATE_LIVE_DEMO_FILE` on the Community server to a private, read-only JSON file with mode 0400 or 0600. Supply `target_id`, `host_key_id` and `image` from the verified host and coding target. Optionally supply `subject` with the exact AgentGate `oidc:` subject of one editor authorized to use the shortcut. Never place this file in the web build or source tree. Restart Community. Remove the setting and restart to disable the shortcut.
+4. Verify `GET /api/v1/assistant` returns `live_demo: true` for the intended session. Check the model selection, guard decisions, exit code and receipt on a real run. A busy or offline target, changed host key or different policy digest blocks a new run.
+
+The shortcut is a browser-only `POST /api/v1/assistant/live-demo` with the single field `{"message":"launch a demo agent"}`, same-origin CSRF protection and an idempotency key. It accepts a launcher, administrator or the configured editor with current editor permissions. It accepts no image, profile, program, mounts, environment or other user-supplied inputs. The run has a 120-second limit and the service allows only one active job on that target when submitting the demo. The ordinary chat planner cannot submit the job, and API tokens cannot call the shortcut. The normal approval and delivery checks still apply.
+
+### Simulate a policy in memory
+
+Type **`/demo`** or choose **Simulate a demo** when no live host is configured. The release notes sample turns three changes into a downloadable `release-notes.txt`. Expand each check to see the simulated action, decision, reason and matched rule. The two workspace checks must both allow access before the agent can draft the file.
+
+An access profile such as `build-agent` defines the rules. A workload defines what runs. The live demo always uses its own host and profile. To try a specific version of a different profile in memory, type `/demo build-agent 1`.
 
 Anyone with profile read access can try this in memory. The demo uses the policy evaluator and sample paths. It never opens those paths, probes the network, submits a launch or changes a profile. If no profile is selected, it prefers `build-agent`, then a sole saved profile, then the built-in example.
 
-The `demo` shortcut sends only the fixed sample changes and writing instructions to the configured model. If generation is unavailable, the card labels the locally formatted sample. The audit event `profile.demo.evaluated` records the outcome and policy digest without the prompt or generated text. API clients can check `result.state` for `completed` or `blocked` and `result.source` for `model` or `local`. The top-level `engine` describes how the request was routed.
+The `/demo` shortcut sends only the fixed sample changes and writing instructions to the configured model. If generation is unavailable, the card labels the locally formatted sample. The audit event `profile.demo.evaluated` records the outcome and policy digest without the prompt or generated text. API clients can check `result.state` for `completed` or `blocked` and `result.source` for `model` or `local`. The top-level `engine` describes how the request was routed.
 
 ## Try a task
 

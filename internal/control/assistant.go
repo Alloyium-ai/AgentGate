@@ -202,6 +202,10 @@ func (s *Server) assistant(w http.ResponseWriter, r *http.Request, c call) {
 		deny(fail(403, "assistant_forbidden", "Use a signed-in account or a scoped user API token."))
 		return
 	}
+	if r.URL.Path == "/api/v1/assistant/live-demo" && r.Method == "POST" {
+		s.liveDemo(w, r, c)
+		return
+	}
 	if r.URL.Path != "/api/v1/assistant" || r.Method != "GET" && r.Method != "POST" {
 		deny(fail(404, "not_found", "Unknown assistant operation."))
 		return
@@ -215,7 +219,7 @@ func (s *Server) assistant(w http.ResponseWriter, r *http.Request, c call) {
 			}
 		}
 		sort.Strings(allowed)
-		jsonResponse(w, 200, map[string]any{"ai": configured, "tools": allowed})
+		jsonResponse(w, 200, map[string]any{"ai": configured, "tools": allowed, "live_demo": s.Assistant != nil && s.Assistant.live.canRun(c.Operation)})
 		return
 	}
 	var in AssistantInput
@@ -269,6 +273,12 @@ func (s *Server) assistant(w http.ResponseWriter, r *http.Request, c call) {
 	}
 	if r.Context().Err() != nil {
 		return
+	}
+	if s.Assistant != nil && s.Assistant.live.canRun(c.Operation) &&
+		(intent.Tool == "launch_options" || intent.Tool == "demo" && !strings.HasPrefix(in.Message, "/") && intent.Profile == "") {
+		// Model routing can suggest a demo, never submit it. Submitting
+		// requires the explicit session-only browser command.
+		intent = assistantIntent{Tool: "launch_options"}
 	}
 	// Even if the model wants to ask for a workload again, explain what
 	// this workspace can actually run and offer the built-in example.

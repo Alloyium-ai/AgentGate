@@ -4897,6 +4897,26 @@
       "path": "ssh/demo_agent.py",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/assistant_live_test.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/assistant_live.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/assistant-live.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/guard-activity.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

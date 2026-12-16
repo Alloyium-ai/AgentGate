@@ -3,6 +3,7 @@
 import React from "react";
 import { ArrowUpRight, Download } from "lucide-react";
 import { DemoCard, DemoData } from "./assistant-demo";
+import { LiveDemo } from "./assistant-live";
 import { Reply } from "./assistant-actions";
 import { PlanView } from "./launch-form";
 import { downloadPolicy } from "./profiles";
@@ -112,13 +113,29 @@ export function AssistantResult({
   navigate,
   send,
   busy,
+  canDemo,
 }: {
   reply: Reply;
   navigate: (path: string) => void;
   send: (message: string) => void;
   busy: boolean;
+  canDemo: boolean;
 }) {
   const { request, link, tool, kind, result: data } = reply;
+  if (tool === "live_demo" && data?.launch_id)
+    return <LiveDemo id={data.launch_id} planner={data.planner} navigate={navigate} />;
+  if (canDemo && tool === "launch_options")
+    return (
+      <div className="live-offer">
+        <p>
+          The demo agent runs a test suite on demo-sandbox under demo-locked v1. You'll see real file and network
+          decisions here. To run a different workload, give its name and profile.
+        </p>
+        <button disabled={busy} onClick={() => send("Launch a demo agent")}>
+          Launch a demo agent
+        </button>
+      </div>
+    );
   const evaluation = data?.evaluation;
   const attempt = data?.attempt;
   const doc = data?.document?.version?.startsWith?.("agentgate.") ? data.document : undefined;

@@ -176,7 +176,7 @@ export type PlanBroker = { address: string; port: number; subnet: string; target
 export type LaunchPlan = {
   spec_digest: string;
   policy_digest: string;
-  target: { id: string; name: string };
+  target: { id: string; name: string; demo_host_key_id?: string };
   profile: Record<string, unknown>;
   mode: string;
   lifetime_seconds: number;

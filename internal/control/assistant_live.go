@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Dan Metcalf
+package control
+
+import (
+	"context"
+	"database/sql"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"alloyium.local/kernel-poc/internal/access"
+	"alloyium.local/kernel-poc/internal/hostproto"
+	"alloyium.local/kernel-poc/internal/pocpolicy"
+)
+
+//go:embed demo-policy.json
+var demoPolicy []byte
+
+const demoProfileName = "demo-locked"
+const demoTargetName = "demo-sandbox"
+
+// This is a separate browser operation, not a tool the model can call. The
+// deployer pins a host identity and an immutable image. Chat cannot set any
+// part of the launch spec or choose who is authorized to request it.
+type liveDemoConfig struct {
+	TargetID  string `json:"target_id"`
+	HostKeyID string `json:"host_key_id"`
+	Image     string `json:"image"`
+	Subject   string `json:"subject,omitempty"`
+}
+
+func loadLiveDemo(path string) (*liveDemoConfig, error) {
+	if path == "" {
+		return nil, nil
+	}
+	invalid := errors.New("live demo needs a private host binding, repository digest and optional OIDC subject")
+	f, e := os.Open(path)
+	if e != nil {
+		return nil, invalid
+	}
+	defer f.Close()
+	info, e := f.Stat()
+	if e != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 8192 {
+		return nil, invalid
+	}
+	var d liveDemoConfig
+	raw, e := io.ReadAll(io.LimitReader(f, 8193))
+	if e != nil || hostproto.DecodeStrict(raw, &d) != nil || d.TargetID == "" || d.HostKeyID == "" || d.Subject != "" && (!strings.HasPrefix(d.Subject, "oidc:") || len(d.Subject) <= 5) {
+		return nil, invalid
+	}
+	if _, _, _, e = ValidateLaunchSpec(d.spec("lower")); e != nil {
+		return nil, invalid
+	}
+	return &d, nil
+}
+
+func (d *liveDemoConfig) canRun(op Operation) bool {
+	return d != nil && op.Actor.Kind == "human" && op.SessionHash != "" && op.TokenHash == "" && op.ProofNonce == "" &&
+		(op.Actor.Can("launch:write") || d.Subject != "" && op.Actor.Subject == d.Subject && op.Actor.Can("policy:write"))
+}
+
+func (d *liveDemoConfig) spec(strategy string) []byte {
+	if strategy != "casefold" && strategy != "lower" {
+		return nil
+	}
+	raw, _ := json.Marshal(hostproto.LaunchSpec{
+		Version: hostproto.LaunchSpecVersion, Name: "demo-agent", Target: demoTargetName, Mode: "oneshot", LifetimeSeconds: 120,
+		Agent:  hostproto.LaunchAgent{Image: d.Image, Command: []string{"python3", "-I", "-B", "-u", "/usr/local/share/agentgate/demo_agent.py", strategy}, Env: map[string]string{}, Workdir: access.WritableMount},
+		Access: hostproto.LaunchAccess{Profile: demoProfileName, Version: 1}, Mounts: []hostproto.SpecMount{}, Secrets: []hostproto.SpecSecret{}, Approval: "auto",
+	})
+	return raw
+}
+
+type liveDemoRun struct {
+	config            *liveDemoConfig
+	strategy, planner string
+}
+
+func (d *liveDemoRun) check(tx *sql.Tx, r resolved) error {
+	target := r.target
+	if target.ID != d.config.TargetID || target.HostKeyID != d.config.HostKeyID || !target.Online {
+		return fail(409, "demo_host", "The pinned demo host must be online with its approved key. Check Targets.")
+	}
+	expected, e := pocpolicy.Parse(demoPolicy)
+	if e != nil || r.version == nil || r.version.Digest != expected.Digest() {
+		return fail(409, "demo_profile", "The saved demo profile differs from the reviewed rules. No launch was created.")
+	}
+	var busy bool
+	if e = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM launches WHERE target_id=? AND state NOT IN ('stopped','expired','failed','rejected','cancelled'))", target.ID).Scan(&busy); e != nil {
+		return e
+	}
+	if busy {
+		return fail(409, "demo_busy", "The demo host is busy. Follow the active launch before starting another.")
+	}
+	return nil
+}
+
+// The model can select exactly one of two built-in strategies. A malformed
+// response, suggested command, or outage uses the local test-first strategy.
+func (a *Assistant) demoStrategy(parent context.Context) (string, string) {
+	if a.client != nil {
+		ctx, cancel := context.WithTimeout(parent, 6*time.Second)
+		defer cancel()
+		answer, e := a.infer(ctx, `You are planning an isolated Python test job. Select one normalization method. Reply with a JSON object {"tool":"answer","text":"casefold"} or {"tool":"answer","text":"lower"}. Nothing else.`, AssistantInput{Message: "Normalize usernames after stripping whitespace. Tests include ALICE to alice and Straße to strasse."})
+		if e == nil && answer.Tool == "answer" && (answer.Text == "casefold" || answer.Text == "lower") {
+			return answer.Text, "model"
+		}
+	}
+	return "lower", "local"
+}
+
+var liveCommand = regexp.MustCompile(`(?i)^(?:(?:please|i want to|can you|i would like to) +)?(?:launch|start|run) +(?:a +|the +)?(?:live +)?demo(?: +agent)?(?: +for me)?[.!?]?$|^/live-demo$`)
+
+func (s *Server) liveDemo(w http.ResponseWriter, r *http.Request, c call) {
+	deny := func(e error) { s.problem(w, r, e, c.Operation, true) }
+	var input struct {
+		Message string `json:"message"`
+	}
+	if len(c.Body) > 256 || hostproto.DecodeStrict(c.Body, &input) != nil || !liveCommand.MatchString(strings.TrimSpace(input.Message)) {
+		deny(fail(422, "demo_command", "Use the exact command “launch a demo agent”. No other inputs are accepted."))
+		return
+	}
+	if s.Assistant == nil || !s.Assistant.live.canRun(c.Operation) {
+		deny(fail(403, "demo_access", "A real demo requires a configured host and an authorized browser session."))
+		return
+	}
+	if e := requireIdempotency(c); e != nil {
+		deny(e)
+		return
+	}
+	if s.limited("assistant", c.Actor.Subject) {
+		deny(fail(429, "assistant_busy", "Wait briefly before trying again."))
+		return
+	}
+	strategy, planner := s.Assistant.demoStrategy(r.Context())
+	if r.Context().Err() != nil {
+		return
+	}
+	result, e := s.Store.createLaunch(c.Operation, nil, &liveDemoRun{s.Assistant.live, strategy, planner})
+	if e != nil {
+		deny(e)
+		return
+	}
+	jsonResponse(w, 200, assistantReply{Engine: "shortcut", Tool: "live_demo", Kind: "result", Title: "Demo agent", Result: result})
+}

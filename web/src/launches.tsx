@@ -17,6 +17,7 @@ import { LogStatus, StreamStatus, followLaunch, followLog } from "./launch-strea
 import { LogBuffer, TRUNCATION_MARKER, filterLines, toText, visible } from "./log-view";
 import { missingText, readEvidence } from "./evidence";
 import { lifetimeText } from "./launch-spec";
+import { GuardActivity } from "./guard-activity";
 
 function remaining(expires?: string, now = Date.now()) {
   if (!expires) return "";
@@ -601,6 +602,7 @@ export function LaunchDetail({ id, actor, epoch, navigate }: { id: string; actor
         action={<StateBadge state={l.state} />}
       />
       <LiveRegion message={announce} />
+      {l.plan?.target?.demo_host_key_id && <GuardActivity launch={l} events={sortedEvents} connection={stream?.mode}/>}
       <div className="stream-status" role="status">
         <span className={`dot ${stream?.mode || "connecting"}`} aria-hidden="true" /> Updates: {statusText(stream)}
       </div>

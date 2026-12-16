@@ -314,6 +314,12 @@ unknown fields, duplicate keys and trailing data are rejected. An envelope is at
   same way. Backups include the job key; a restore from a backup without one starts with a new key and requires
   re-enrollment.
 
+## Live demo events
+
+The [guarded demo](ASSISTANT.md#run-a-demo-agent) uses the normal signed launch and event protocol. The host guard copies selected filesystem and network ring events to its private log through a bounded channel. Only the fixed test paths and documentation address are eligible. The launcher follows complete lines and the daemon validates the format before submitting a signed progress event. The event format is `agentgate.guard.v1 OP EFFECT TARGET SEQUENCE RULE`. The browser checks the event kind and enrolled target identity and displays agent stdout and stderr separately. The feed samples the first decision per operation, target and effect. It can miss events and never substitutes for receipt accounting.
+
+The control plane reserves `demo-locked` for the reviewed demo. General plans referencing it require approval even when the administrator has approved a demo version. Re-enrollment requires updating the server binding after verifying the replacement key.
+
 ## Evidence receipt
 
 The host returns, per launch (`hostproto.Receipt`, at most 128 KiB): the launch, target, spec and policy digests
