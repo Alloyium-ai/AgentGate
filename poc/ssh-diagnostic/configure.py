@@ -29,6 +29,19 @@ def image_id(reference, revision):
     return item['Id']
 
 
+def install_runtime(source, root):
+    """Install the launcher and its verification tools together."""
+    names = ['gateway.py', 'operator-gateway.py', 'settings.py', 'run-in-target.sh',
+             'prepare-command.sh', 'start-target.sh', 'restart-target.sh', 'start-guard.sh',
+             'install-key.py', 'stop.py', 'prepare-policy.py', 'prepare-resolver.py', 'mounts.py',
+             # The launch runtime and its shared custody module, used by agentgate-hostd.
+             'domain_control.py', 'launch.py', 'launch_job.py', 'image_contract.py',
+             'verify-kernel.sh', 'verify-probe.sh', 'verify_kernel.py']
+    for name in names:
+        shutil.copyfile(source / name, root / name)
+        (root / name).chmod(0o500)
+
+
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('instance', 'source-revision', 'artifacts', 'policy',
@@ -62,14 +75,7 @@ def main():
         raise ValueError('invalid taskboard token length')
     # Refuse an existing install instead of changing an active endpoint.
     root.mkdir(mode=0o700)
-    names = ['gateway.py', 'operator-gateway.py', 'settings.py', 'run-in-target.sh',
-             'prepare-command.sh', 'start-target.sh', 'restart-target.sh', 'start-guard.sh',
-             'install-key.py', 'stop.py', 'prepare-policy.py', 'prepare-resolver.py', 'mounts.py',
-             # The launch runtime and its shared custody module, used by agentgate-hostd.
-             'domain_control.py', 'launch.py', 'launch_job.py', 'image_contract.py']
-    for name in names:
-        shutil.copyfile(source / name, root / name)
-        (root / name).chmod(0o500)
+    install_runtime(source, root)
     # The host-control objects always install; the active policy decides each command.
     for name in ('pilot-network-diagnostic', 'network_policy.bpf.o', 'fs_access.bpf.o', 'process_guard.bpf.o'):
         shutil.copyfile(artifacts / name, root / name)

@@ -76,8 +76,9 @@ with data you need:
 3. Build the artifacts and target images and configure the instance `demo` as in the POC guide
    ([Build the portable artifacts](poc/ssh-diagnostic/README.md#build-the-portable-artifacts),
    [Configure the VM](poc/ssh-diagnostic/README.md#configure-the-vm)).
-4. Run `sudo poc/ssh-diagnostic/verify-kernel.sh --instance demo --self-check`, then
-   `sudo poc/ssh-diagnostic/verify-kernel.sh --instance demo --report ./verify-report.json`.
+4. [Allow the dedicated fixture folder](poc/ssh-diagnostic/README.md#verify-the-guest-kernel) on the disposable
+   Docker host. Run `sudo /var/lib/agentgate-poc-demo/verify-kernel.sh --instance demo --self-check`, then
+   `sudo /var/lib/agentgate-poc-demo/verify-kernel.sh --instance demo --report ./verify-report.json`.
 5. Read the report: each BPF program's verifier result is reported verbatim, and every behaviour probe states what it
    expected and what it saw. Expect first-boot failures. The kit never sets `kernel_verified`; check the kernel
    assumptions in [qualification status](docs/QUALIFICATION.md) before relying on any result.

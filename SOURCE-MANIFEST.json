@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:0b75c5c41105d93522e2a94aadad6d9852746861e8785dc2ee21c9e467d139e2",
-  "source_sha256": "0b75c5c41105d93522e2a94aadad6d9852746861e8785dc2ee21c9e467d139e2",
+  "source_id": "agentgate-community-sha256:c2d2ece3a7a45ab36a4446d2466940256406c54c03161b054e40dd9ca4bfff6a",
+  "source_sha256": "c2d2ece3a7a45ab36a4446d2466940256406c54c03161b054e40dd9ca4bfff6a",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -4043,8 +4043,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/configure.py",
-      "bytes": 4547,
-      "sha256": "d7aa44acb62bb0a3e6958b9a1d7cdfe30783b4f48ed2603c8862a28ddfd91070"
+      "bytes": 4758,
+      "sha256": "a61cf78eb406753a35e282ad73f8fd3ab83a39e02bfdcba3f7f9ff754edb5398"
     },
     {
       "path": "poc/ssh-diagnostic/Dockerfile",
@@ -4128,8 +4128,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/README.md",
-      "bytes": 55435,
-      "sha256": "817d80f4dcd723a16c24e61dc96a37572b3e2c45219efab77545cde93323981d"
+      "bytes": 56936,
+      "sha256": "0d5108f31e61adfc71b8ba878572f9e4cbc31e176be04ff83483ef1b6d6cf897"
     },
     {
       "path": "poc/ssh-diagnostic/resolve.py",
@@ -4213,8 +4213,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/test_verify_kernel.py",
-      "bytes": 25637,
-      "sha256": "39d47275d454d679357629216c72ff570a3c934d74524a0b86583531e4d1509c"
+      "bytes": 31106,
+      "sha256": "277a02390ee4e3d8d123f209d8bef758b128e0301ed3f81b6adba07f4ed7687a"
     },
     {
       "path": "poc/ssh-diagnostic/verify_kernel.py",
@@ -4223,18 +4223,18 @@
     },
     {
       "path": "poc/ssh-diagnostic/verify-kernel.sh",
-      "bytes": 7811,
-      "sha256": "218a6f42f148a01c515f752f7ce009289f637d416419092b78101d7a071e06b5"
+      "bytes": 9641,
+      "sha256": "3c63baa2f4d66daa63b0108595cf9eea3e018c1156f85c5afb38a3d46752f199"
     },
     {
       "path": "poc/ssh-diagnostic/verify-probe.sh",
-      "bytes": 14223,
-      "sha256": "7d88f8741bf19702b74d96c4b29153c46e342dffe617f8f93c89c802654c67f9"
+      "bytes": 16208,
+      "sha256": "f218a9e2b21b97adf9f8b3fe8800e3a9303cfd4ece280f97a186d4de9bb88c9d"
     },
     {
       "path": "README.md",
-      "bytes": 11124,
-      "sha256": "acbad604e8d353e93729f814688c66f13e7dd2a4fffce54592425864042a4fb3"
+      "bytes": 11267,
+      "sha256": "3a728eeac6b2c8470b61d39f185c259d8646a5c0def1f66c15a181c4bb5bbbbf"
     },
     {
       "path": "settings.json",
@@ -5081,7 +5081,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "d035ab3cc27a7dccb255eaca0f90880678c4030275467f34cae195e5fdfb480f"
+      "sha256": "25fe1c93d22874f29061873329f7968113fc8d24cbcf602fd80f58c238e5af28"
     }
   ]
 }

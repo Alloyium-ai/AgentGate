@@ -5,8 +5,8 @@
 # Staged kernel verification for a disposable BPF-LSM VM. It runs preflight,
 # loads every BPF object (reporting each program's verifier result verbatim),
 # then drives one real guarded launch and probes positive and negative
-# behaviour. It emits a JSON report the service attaches to a target; the
-# service, never this script, decides kernel_verified.
+# behaviour. The report is local diagnostic evidence. Protocol v1 cannot
+# carry an attestation and always reports kernel_verified=false.
 #
 # It REFUSES to run without the disposable-VM marker, and cleans up after
 # itself. It cannot run in the build sandbox (no BPF-LSM kernel, no Docker);
@@ -19,7 +19,8 @@
 #   AGENTGATE_VERIFY_ROOT   instance root override (default /var/lib/agentgate-poc-NAME)
 #   AGENTGATE_VERIFY_MARKER disposable-VM marker path (default /etc/alloyium-disposable-vm)
 #   AGENTGATE_VERIFY_FAKE   a directory of stand-in docker/guard commands on PATH
-set -u
+set -eu
+umask 077
 
 PROGRAM=verify-kernel.sh
 MARKER=${AGENTGATE_VERIFY_MARKER:-/etc/alloyium-disposable-vm}
@@ -86,11 +87,38 @@ report = json.load(open(path))
 entry = {'stage': stage, 'ok': ok == '1', 'detail': detail[:20000]}
 if raw:
     try:
-        entry['data'] = json.load(open(raw))
-    except (OSError, ValueError):
+        data = json.load(open(raw))
+        if not isinstance(data, dict):
+            raise ValueError('stage report is not an object')
+        entry['data'] = data
+        if data.get('ok') is not True:
+            entry['ok'] = False
+        if stage == 'preflight' and not data.get('kernel'):
+            entry['ok'] = False
+        if stage == 'bpf-load':
+            objects = data.get('objects', [])
+            expected = {'network_policy.bpf.o', 'fs_access.bpf.o', 'process_guard.bpf.o'}
+            if (not isinstance(objects, list) or len(objects) != len(expected) or
+                    {obj.get('object') for obj in objects} != expected or
+                    not all(obj.get('ok') is True and obj.get('programs') and
+                            all(prog.get('ok') is True for prog in obj['programs']) for obj in objects)):
+                entry['ok'] = False
+        if stage == 'probes' and (not data.get('probes') or not data.get('denials') or
+                                  not all(p.get('ok') is True for p in data['probes'])):
+            entry['ok'] = False
+    except (OSError, ValueError, TypeError, AttributeError):
+        entry['ok'] = False
+        entry.pop('data', None)
         entry['detail'] += ' (unreadable detail)'
 report['checks'].append(entry)
 json.dump(report, open(path, 'w'))
+PY
+}
+
+passed_so_far() {
+  python3 - "$WORK/report.json" <<'PY'
+import json, sys
+sys.exit(0 if all(entry['ok'] for entry in json.load(open(sys.argv[1]))['checks']) else 1)
 PY
 }
 
@@ -108,10 +136,10 @@ else
   record preflight 0 "$(cat "$WORK/preflight.err"; cat "$WORK/preflight.json")" "$WORK/preflight.json"
 fi
 
-# Stage 2: load every BPF object on its own. The verifier log of each failing
-# program is reported verbatim; fs_access.bpf.c is being changed because
-# path_mknod cannot call bpf_d_path on 6.8, so the raw log matters most here.
-if "$GUARD" load-check "$ROOT/network_policy.bpf.o" "$ROOT/fs_access.bpf.o" "$ROOT/process_guard.bpf.o" \
+# Stage 2: load each program only after a successful kernel preflight.
+if ! passed_so_far; then
+  record bpf-load 0 'skipped because preflight failed'
+elif "$GUARD" load-check "$ROOT/network_policy.bpf.o" "$ROOT/fs_access.bpf.o" "$ROOT/process_guard.bpf.o" \
     >"$WORK/load.json" 2>"$WORK/load.err"; then
   record bpf-load 1 "$(cat "$WORK/load.err")" "$WORK/load.json"
 else
@@ -120,27 +148,31 @@ fi
 
 # Stage 3: a validation-time check that a more-specific allow beneath a deny is
 # rejected. If it ever validates, deny trees would not be absolute.
-cat >"$WORK/bad-policy.json" <<JSON
+cat >"$WORK/control.json" <<JSON
 {"version":"agentgate.poc.v2","default":"deny","ipv6":"deny","duration_seconds":25,
  "dns":{"resolvers":["1.1.1.1"],"protocols":["udp","tcp"],"port":53},
  "web":{"destination":"public-ipv4","rules":[{"protocol":"tcp","port":443}]},
  "taskboard":{"address":"10.0.0.2","protocol":"tcp","port":8080,"task_id":1},
- "filesystem":{"read_only":["/etc"],"scratch":["/var/lib/agentgate/workspace"],
-   "execute":["/usr"],"deny":["/etc/secret"],"devices":[]},
- "process":{"signals":["TERM"]}}
+ "filesystem":{"workspace":"/var/lib/agentgate/workspace","read_only":["/etc"],"scratch":[],
+   "execute":["/usr"],"deny":["/etc/secret"],"devices":[],"memory":{"anonymous_execute":false}},
+ "process":{"signals":["SIGTERM"]}}
 JSON
-# Place a more-specific allowance inside the deny tree.
-python3 - "$WORK/bad-policy.json" <<'PY'
+# Validate both sides of the same rule. A parse error or a guard failure
+# cannot stand in for a refusal of this exact nested allow.
+python3 - "$WORK/control.json" "$WORK/bad-policy.json" <<'PY'
 import json, sys
-path = sys.argv[1]
-doc = json.load(open(path))
+doc = json.load(open(sys.argv[1]))
 doc['filesystem']['read_only'].append('/etc/secret/readable')
-json.dump(doc, open(path, 'w'))
+json.dump(doc, open(sys.argv[2], 'w'))
 PY
-if "$GUARD" network-info "$WORK/bad-policy.json" >"$WORK/overlap.out" 2>"$WORK/overlap.err"; then
+if ! "$GUARD" network-info "$WORK/control.json" >"$WORK/control.out" 2>"$WORK/control.err"; then
+  record deny-overrides-allow 0 "control policy failed: $(cat "$WORK/control.err")"
+elif "$GUARD" network-info "$WORK/bad-policy.json" >"$WORK/overlap.out" 2>"$WORK/overlap.err"; then
   record deny-overrides-allow 0 "a more-specific allow beneath a deny validated: $(cat "$WORK/overlap.out")"
-else
+elif grep -Fq 'filesystem.read_only entry /etc/secret/readable is below filesystem.deny entry /etc/secret;' "$WORK/overlap.err"; then
   record deny-overrides-allow 1 "rejected as expected: $(cat "$WORK/overlap.err")"
+else
+  record deny-overrides-allow 0 "unexpected validation error: $(cat "$WORK/overlap.err")"
 fi
 
 # Stage 4: behaviour probes through a real guarded launch. The probe program
@@ -153,7 +185,9 @@ if [ -n "${AGENTGATE_VERIFY_FAKE:-}" ]; then
   PATH="$AGENTGATE_VERIFY_FAKE:$PATH"
 fi
 PROBE_SCRIPT="$ROOT/verify-probe.sh"
-if [ -x "$PROBE_SCRIPT" ]; then
+if ! passed_so_far; then
+  record probes 0 'skipped because an earlier stage failed'
+elif [ -x "$PROBE_SCRIPT" ]; then
   if "$PROBE_SCRIPT" "$WORK/probes.json" >"$WORK/probes.log" 2>&1; then
     record probes 1 "$(cat "$WORK/probes.log")" "$WORK/probes.json"
   else
@@ -163,8 +197,7 @@ else
   record probes 0 "no probe driver at $PROBE_SCRIPT; behaviour was not exercised"
 fi
 
-# Finalise: ok only when every stage passed. kernel_verified stays absent; the
-# service sets it from this report.
+# A local pass requires every stage. It grants no service capability.
 python3 - "$WORK/report.json" <<'PY'
 import json, sys
 path = sys.argv[1]

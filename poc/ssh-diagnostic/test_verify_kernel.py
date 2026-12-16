@@ -30,12 +30,15 @@ class VerifyKernelTest(unittest.TestCase):
         self.root.mkdir()
         self.marker = self.base / 'marker'
         self.marker.write_text('kernel-poc-verify\n')
+        objects = []
         for name in ('network_policy.bpf.o', 'fs_access.bpf.o', 'process_guard.bpf.o'):
             (self.root / name).write_bytes(b'\x00')
+            objects.append({'object': name, 'ok': True, 'programs': [{'name': 'example', 'ok': True}]})
         self.behaviour = {
             'preflight': {'rc': 0, 'stdout': '{"ok": true, "kernel": "6.8.0-142-generic"}', 'stderr': ''},
-            'load-check': {'rc': 0, 'stdout': '{"ok": true, "objects": []}', 'stderr': ''},
-            'network-info': {'rc': 1, 'stdout': '', 'stderr': 'deny tree /etc/secret contains allow /etc/secret/readable'},
+            'load-check': {'rc': 0, 'stdout': json.dumps({'ok': True, 'objects': objects}), 'stderr': ''},
+            'network-info': {'rc': 1, 'stdout': '', 'stderr': 'filesystem.read_only entry /etc/secret/readable '
+                             'is below filesystem.deny entry /etc/secret; a deny is absolute, so remove one of them'},
         }
         self.write_guard()
 
@@ -44,6 +47,11 @@ class VerifyKernelTest(unittest.TestCase):
         guard.write_text('#!/usr/bin/env python3\n'
                          'import json, sys\n'
                          'behaviour = json.loads(%r)\n'
+                         'if sys.argv[1] == "network-info":\n'
+                         '    policy = json.load(open(sys.argv[2]))\n'
+                         '    if policy["filesystem"]["read_only"] == ["/etc"]:\n'
+                         '        sys.exit(0 if policy["process"]["signals"] == ["SIGTERM"] and '
+                         'policy["filesystem"]["workspace"] and "memory" in policy["filesystem"] else 1)\n'
                          'entry = behaviour.get(sys.argv[1], {"rc": 0, "stdout": "{}", "stderr": ""})\n'
                          'sys.stdout.write(entry["stdout"])\n'
                          'sys.stderr.write(entry["stderr"])\n'
@@ -87,7 +95,15 @@ class VerifyKernelTest(unittest.TestCase):
         self.assertEqual(json.loads(report_path.read_text())['checks'][0]['stage'], 'self-check')
         self.assertEqual(stat.S_IMODE(report_path.stat().st_mode), 0o600)
 
-    def test_full_pass_records_every_stage_and_the_service_sets_verification(self):
+    def test_install_includes_the_whole_verification_kit(self):
+        import configure
+        configure.install_runtime(HERE, self.root)
+        for name in ('verify-kernel.sh', 'verify-probe.sh', 'verify_kernel.py', 'launch.py', 'gateway.py'):
+            installed = self.root / name
+            self.assertEqual(installed.read_bytes(), (HERE / name).read_bytes())
+            self.assertEqual(stat.S_IMODE(installed.stat().st_mode), 0o500)
+
+    def test_full_pass_records_every_stage_without_claiming_verification(self):
         self.write_probe({'ok': True, 'probes': [{'name': 'denied-read-etc-shadow', 'errno': 'EACCES', 'ok': True}],
                           'denials': [{'operation': 'open', 'path': '/etc/shadow'}]})
         report_path = self.base / 'report.json'
@@ -100,7 +116,7 @@ class VerifyKernelTest(unittest.TestCase):
         self.assertEqual(report['kernel'], '6.8.0-142-generic')
         self.assertEqual(report['probes'][0]['name'], 'denied-read-etc-shadow')
         self.assertEqual(report['denials'][0]['path'], '/etc/shadow')
-        # The kit never asserts the verified flag; the service decides.
+        # Protocol v1 never asserts the verified flag.
         self.assertNotIn('kernel_verified', report)
         self.assertNotIn('kernel_verified', report_path.read_text())
 
@@ -143,6 +159,31 @@ class VerifyKernelTest(unittest.TestCase):
         preflight = next(c for c in self.report(done)['checks'] if c['stage'] == 'preflight')
         self.assertFalse(preflight['ok'])
         self.assertIn('BPF LSM absent from active VM LSM list', preflight['detail'])
+        for entry in self.report(done)['checks']:
+            if entry['stage'] in ('bpf-load', 'probes'):
+                self.assertIn('skipped', entry['detail'])
+
+    def test_unrelated_validator_failure_does_not_prove_deny_precedence(self):
+        self.behaviour['network-info']['stderr'] = 'a workspace is required'
+        self.write_guard()
+        done = self.run_script()
+        self.assertEqual(done.returncode, 5)
+        checks = self.report(done)['checks']
+        self.assertFalse(checks[2]['ok'])
+        self.assertIn('a workspace is required', checks[2]['detail'])
+        self.assertIn('skipped', checks[3]['detail'])
+
+    def test_zero_exit_without_stage_evidence_fails(self):
+        self.write_probe({'ok': True, 'probes': [], 'denials': []})
+        self.assertEqual(self.run_script().returncode, 5)
+        self.behaviour['load-check']['stdout'] = '{"ok": true, "objects": []}'
+        self.write_guard()
+        self.assertIn('skipped', self.report(self.run_script())['checks'][3]['detail'])
+        self.behaviour['preflight']['stdout'] = 'invalid'
+        self.write_guard()
+        done = self.run_script()
+        self.assertIn('unreadable detail', self.report(done)['checks'][0]['detail'])
+        self.assertIn('skipped', self.report(done)['checks'][1]['detail'])
 
     def test_missing_probe_driver_fails_the_run(self):
         done = self.run_script()
@@ -295,7 +336,11 @@ class ProbeDriverTest(unittest.TestCase):
         self.store = self.base / 'secrets' / 'verify-probe'
         self.docker_log = self.base / 'docker.log'
         docker = self.bin / 'docker'
-        docker.write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> %s\n' % self.docker_log)
+        docker.write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> %s\n'
+                          'case "$1 $2" in\n'
+                          '  "network create") echo network-id ;;\n'
+                          '  "run -d") echo listener-id ;;\n'
+                          'esac\n' % self.docker_log)
         docker.chmod(0o755)
         guard = self.root / 'pilot-network-diagnostic'
         guard.write_text('#!/bin/sh\nprintf \'{"digest":"%s","document":{}}\'\n' % ('ab' * 32))
@@ -311,29 +356,35 @@ class ProbeDriverTest(unittest.TestCase):
                     {'operation': 'create', 'reason': 7}, {'operation': 'hardlink', 'reason': 7}]
 
     def write_launch(self, outcomes, joined=True, leak=False, fs_operations=None, process_operations=None, fs_denials=None,
-                     process_denials=None):
+                     process_denials=None, complete=True, status=0):
         host = {'filesystem': {'operations': fs_operations if fs_operations is not None else dict(self.FULL_DENIALS),
                                'denials': fs_denials if fs_denials is not None else list(self.FULL_RECORDS)},
                 'process': {'operations': process_operations if process_operations is not None else {'ptrace': {'allowed': 0, 'denied': 1}},
                             'denials': process_denials if process_denials is not None else [{'operation': 'ptrace', 'target_pid': 7}]}}
-        receipt = {'broker': {'target_joined': joined}, 'evidence': {'host': host}}
+        receipt = {'broker': {'target_joined': joined}, 'evidence': {'host': host},
+                   'evidence_complete': complete, 'state': 'stopped', 'reason': 'exited', 'exit_code': 0,
+                   'cleanup': {'domain_empty': True, 'enforcement_released': True, 'errors': []}}
         lines = ''.join('%s %s\n' % item for item in outcomes.items())
         (self.root / 'launch.py').write_text(
             'import json, pathlib, sys\n'
             'root = pathlib.Path(%r)\n'
             'if sys.argv[1] == "run":\n'
             '    (root / "job.json").write_bytes(sys.stdin.buffer.read())\n'
+            '    sys.exit(%d)\n'
             'elif sys.argv[1] == "receipt":\n'
-            '    print(json.dumps(%r))\n'
+            '    job = json.loads((root / "job.json").read_text())\n'
+            '    assert sys.argv[2] == job["launch_id"]\n'
+            '    print(json.dumps(dict(%r, launch_id=job["launch_id"], policy_digest=job["policy_digest"])))\n'
             'elif sys.argv[1] == "logs":\n'
             '    sys.stdout.write(%r)\n'
             '    if %r:\n'
             '        sys.stdout.write((pathlib.Path(%r) / "probe").read_text())\n'
-            % (str(self.root), receipt, lines, leak, str(self.store)))
+            % (str(self.root), status, receipt, lines, leak, str(self.store)))
 
-    def run_probe(self):
+    def run_probe(self, image='sha256:' + 'c' * 64):
         env = dict(os.environ, PATH=str(self.bin) + ':' + os.environ['PATH'], AGENTGATE_VERIFY_PROBE_ROOT=str(self.root),
-                   AGENTGATE_VERIFY_PROBE_IMAGE='sha256:' + 'c' * 64, AGENTGATE_VERIFY_PROBE_STORE=str(self.store))
+                   AGENTGATE_VERIFY_FIXTURE_ROOT=str(self.base), AGENTGATE_VERIFY_PROBE_IMAGE=image,
+                   AGENTGATE_VERIFY_PROBE_STORE=str(self.store))
         result = self.base / 'result.json'
         done = subprocess.run(['/bin/bash', str(HERE / 'verify-probe.sh'), str(result)], capture_output=True, timeout=60, env=env)
         return done, (json.loads(result.read_text()) if result.exists() else None)
@@ -349,12 +400,12 @@ class ProbeDriverTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr.decode() + json.dumps(result))
         self.assertTrue(result['ok'])
         docker = self.docker_log.read_text()
-        self.assertIn('network create --internal --driver bridge --subnet 172.30.255.0/29 --gateway 172.30.255.1 '
-                      'agentgate-kernelverify00000000000000000000-broker', docker)
-        self.assertIn('--ip 172.30.255.2 --read-only --cap-drop ALL', docker)
-        self.assertIn('rm -f agentgate-verify-broker', docker)
-        self.assertIn('network rm agentgate-kernelverify00000000000000000000-broker', docker)
         job = json.loads((self.root / 'job.json').read_text())
+        self.assertIn('network create --internal --driver bridge --subnet 172.30.255.0/29 --gateway 172.30.255.1 '
+                      'agentgate-%s-broker' % job['launch_id'], docker)
+        self.assertIn('--ip 172.30.255.2 --read-only --cap-drop ALL', docker)
+        self.assertIn('rm -f listener-id', docker)
+        self.assertIn('network rm network-id', docker)
         self.assertEqual(job['policy']['broker'], {'address': '172.30.255.2', 'protocol': 'tcp', 'port': 8443})
         self.assertNotIn('taskboard', job['policy'])
         self.assertEqual(job['policy_digest'], 'ab' * 32)
@@ -370,6 +421,54 @@ class ProbeDriverTest(unittest.TestCase):
         self.assertEqual(job['spec']['mounts'], job['mounts'])  # same_mounts holds
         self.assertEqual(launch['workdir'], '/var/lib/agentgate/mounts/fixtures/work')
         self.assertFalse(self.store.exists(), 'the canary store outlived the probe')
+        self.assertFalse(Path(mount['source']).exists())
+
+    def test_default_image_is_the_protected_local_id_and_retries_are_distinct(self):
+        self.write_launch(self.good())
+        settings = self.root / 'settings.json'
+        digest = 'sha256:' + 'b' * 64
+        settings.write_text(json.dumps({'target_image': digest}))
+        settings.chmod(0o400)
+        ids = set()
+        for _ in range(2):
+            done, _ = self.run_probe(image='')
+            self.assertEqual(done.returncode, 0, done.stderr)
+            job = json.loads((self.root / 'job.json').read_text())
+            self.assertEqual(job['spec']['agent']['image'], digest)
+            ids.add(job['launch_id'])
+        self.assertEqual(len(ids), 2)
+
+    def test_refuses_untrusted_settings_or_mutable_image_before_docker(self):
+        settings = self.root / 'settings.json'
+        settings.write_text(json.dumps({'target_image': 'sha256:' + 'b' * 64}))
+        settings.chmod(0o644)
+        for image in ('', 'example:latest'):
+            self.assertNotEqual(self.run_probe(image=image)[0].returncode, 0)
+        self.assertFalse(self.docker_log.exists())
+
+    def test_does_not_replace_or_clean_up_an_existing_store(self):
+        self.store.mkdir(parents=True)
+        (self.store / 'probe').write_text('existing')
+        self.assertNotEqual(self.run_probe()[0].returncode, 0)
+        self.assertEqual((self.store / 'probe').read_text(), 'existing')
+        self.assertFalse(self.docker_log.exists())
+
+    def test_on_listener_failure_only_the_owned_network_is_removed(self):
+        docker = self.bin / 'docker'
+        docker.write_text(docker.read_text().replace('echo listener-id', 'exit 1'))
+        self.assertNotEqual(self.run_probe()[0].returncode, 0)
+        log = self.docker_log.read_text()
+        self.assertIn('network rm network-id', log)
+        self.assertNotIn('rm -f', log)
+        self.assertFalse(self.store.exists())
+        self.assertFalse(list(self.base.glob('run.*')))
+
+    def test_incomplete_receipt_or_failed_launch_outweighs_passing_probe_lines(self):
+        for args in ({'complete': False}, {'status': 1}):
+            self.write_launch(self.good(), **args)
+            done, result = self.run_probe()
+            self.assertNotEqual(done.returncode, 0)
+            self.assertFalse(next(p for p in result['probes'] if p['name'] == 'launch-completed')['ok'])
 
     def test_a_leaked_canary_or_an_unjoined_target_fails(self):
         self.write_launch(self.good(), leak=True)

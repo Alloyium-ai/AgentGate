@@ -374,7 +374,8 @@ appliance (Docker, the guest kernel, and real DNS), none of which this change co
 Copy [policy.example.json](policy.example.json) to `policy.json`.
 Edit its taskboard address, port, and task ID before setup. The example contains no credentials.
 The JSON policy controls the real BPF network guard for this SSH POC. Version two documents also control the host components below.
-The browser UI does not edit this POC policy.
+You can [import, revise and export the policy in the browser](../../docs/UI.md#move-a-policy-between-ssh-and-the-browser).
+Review and install the exported file on the intended VM. Saving a browser profile leaves the VM file unchanged.
 
 The default policy denies all endpoints, then allows:
 
@@ -544,6 +545,8 @@ mkdir -p artifacts
 copy=$(docker create agentgate-poc-artifacts true)
 docker cp "$copy:/pilot-network-diagnostic" artifacts/
 docker cp "$copy:/network_policy.bpf.o" artifacts/
+docker cp "$copy:/fs_access.bpf.o" artifacts/
+docker cp "$copy:/process_guard.bpf.o" artifacts/
 docker cp "$copy:/licenses" artifacts/
 docker cp "$copy:/build-modules.txt" artifacts/
 docker rm "$copy"
@@ -692,13 +695,44 @@ its counts reach the receipt as `broker_counts` and `broker_evidence`, and the
 receipt's `broker` block records how the target joined. None of this has run
 with a Docker daemon or on a BPF LSM kernel; see `docs/BROKER.md`.
 
-`verify-kernel.sh --instance NAME` runs the staged kernel verification on a
-disposable BPF-LSM VM: preflight, per-program BPF object load (each verifier
-result reported verbatim), a validation-time check that a more-specific allow
-beneath a deny is rejected, and behaviour probes through one real guarded
-launch (`verify-probe.sh`). It refuses to run without the disposable-VM marker,
-cleans up, and writes a JSON report the service attaches to a target to decide
-`kernel_verified`. The kit never sets that flag itself.
+## Verify the guest kernel
+
+Use only a fresh [disposable VM](#prerequisites) configured as a standalone
+Docker host [with the diagnostic installed](#configure-the-vm). The appliance
+guest has no live mounts. The installer includes the verifier and binds the
+target image by its local SHA-256 ID. Keep `172.30.255.0/29` free for the private
+probe network.
+
+The probe needs a temporary, writable fixture folder. On a new VM with no
+existing mount configuration, run the following as root in the guest.
+The exclusive create protects an existing allowlist.
+
+```sh
+set -e
+mkdir -m 0700 /srv/agentgate-verify
+mkdir -p /etc/agentgate
+python3 - <<'PY'
+import json
+with open('/etc/agentgate/mount-roots.json', 'x') as out:
+    json.dump({'version': 'agentgate.hostd-mount-roots.v1', 'roots': ['/srv/agentgate-verify']}, out)
+PY
+kit=/var/lib/agentgate-poc-demo/verify-kernel.sh
+"$kit" --instance demo --self-check
+"$kit" --instance demo --report ./verify-report.json
+```
+
+For an existing approved fixture root, set `AGENTGATE_VERIFY_FIXTURE_ROOT`
+to its private directory and run only the last three lines. The launcher
+checks the host allowlist on every run. Never allow all of `/tmp`.
+
+The self-check only checks the marker, arguments, root and guard binary.
+The full run checks kernel preflight, records each program's load result,
+validates a control policy and checks the exact refusal of a nested allow.
+Only then does it launch the behaviour probes. Each attempt has a unique
+launch ID. Inspect `checks`, `probes` and `denials` in the mode-0600 report,
+including the launch ID for the local receipt. The report is local diagnostic
+evidence. Protocol v1 has no signed report field and keeps `kernel_verified`
+false even after a local pass.
 
 **What the behaviour probe proves.** The probe launch mounts a writable host
 folder read-write and places the guard's `read_only`, `deny`, `execute` and

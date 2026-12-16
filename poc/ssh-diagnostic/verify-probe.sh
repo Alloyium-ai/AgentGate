@@ -39,40 +39,69 @@
 # judgement and the receipt cross-check are unit-tested. The probe launch
 # itself is unexercised on a kernel, and the broker stand-in is a plain
 # listener, not agentgate-broker.
-set -u
+set -euo pipefail
+umask 077
 RESULT=${1:?usage: verify-probe.sh RESULT.json}
 ROOT=${AGENTGATE_VERIFY_PROBE_ROOT:-$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)}
 KIT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-IMAGE=${AGENTGATE_VERIFY_PROBE_IMAGE:?set AGENTGATE_VERIFY_PROBE_IMAGE to the digest of an installed probe image}
 LAUNCH="$ROOT/launch.py"
+IMAGE=$(python3 -I - "$KIT" "$ROOT" "${AGENTGATE_VERIFY_PROBE_IMAGE:-}" <<'PY'
+import json, pathlib, re, sys
+kit, root, image = sys.argv[1:]
+sys.path.insert(0, kit)
+from gateway import read_root_file
+if not image:
+    image = json.loads(read_root_file(pathlib.Path(root) / 'settings.json'))['target_image']
+if not isinstance(image, str) or not re.fullmatch('sha256:[0-9a-f]{64}', image):
+    raise SystemExit('the probe requires an immutable local image ID')
+print(image)
+PY
+)
+# Only the fixture directory goes under a narrow operator-approved mount root.
+# The launcher independently checks the host's mount-roots.json before binding.
+FIXTURE_ROOT=${AGENTGATE_VERIFY_FIXTURE_ROOT:-/srv/agentgate-verify}
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/agentgate-probe.XXXXXX")
+FIX_PARENT=
 # The agent runs as 65534; the fixtures folder is chowned to it so a write the
 # guard denies would otherwise physically succeed on this writable bind.
 AGENT_UID=65534
 AGENT_GID=65534
-FIX="$WORK/fixtures"
 MOUNT=/var/lib/agentgate/mounts/fixtures
-LAUNCH_ID=kernelverify00000000000000000000
-# The launch's own broker network: gateway .1, broker .2, target .3, neighbour .4.
-NET=agentgate-$LAUNCH_ID-broker
+# The launch's own broker network has gateway .1, broker .2, target .3, neighbour .4.
 SUBNET=172.30.255.0/29
 GATEWAY=172.30.255.1
 BROKER=172.30.255.2
 TARGET_IP=172.30.255.3
 PORT=8443
-LISTENER=agentgate-verify-broker
-# The store directory is fixed on a VM; the tests point it elsewhere.
+LISTENER_ID=
+NETWORK_ID=
 STORE=${AGENTGATE_VERIFY_PROBE_STORE:-/var/lib/agentgate/secrets/verify-probe}
-CANARY=$(head -c 48 /dev/urandom | od -An -tx1 | tr -d ' \n' | head -c 40)
+OWN_STORE=0
 cleanup() {
-  docker rm -f "$LISTENER" >/dev/null 2>&1 || true
-  docker network rm "$NET" >/dev/null 2>&1 || true
-  rm -rf "$STORE" "$WORK"
+  local failed=0
+  if [ -n "$LISTENER_ID" ]; then docker rm -f "$LISTENER_ID" >/dev/null || failed=1; fi
+  if [ -n "$NETWORK_ID" ]; then docker network rm "$NETWORK_ID" >/dev/null || failed=1; fi
+  if [ "$OWN_STORE" = 1 ]; then
+    rm -f -- "$STORE/probe" || failed=1
+    rmdir -- "$STORE" || failed=1
+  fi
+  if [ -n "$FIX_PARENT" ]; then rm -rf -- "$FIX_PARENT" || failed=1; fi
+  rm -rf -- "$WORK" || failed=1
+  if [ "$failed" = 1 ]; then echo 'probe cleanup incomplete' >&2; exit 1; fi
 }
 trap cleanup EXIT
+FIX_PARENT=$(mktemp -d "$FIXTURE_ROOT/run.XXXXXXXX")
+FIX="$FIX_PARENT/fixtures"
+# Launches are at-most-once. Never accept an earlier run's logs or receipt.
+LAUNCH_ID=kernelverify$(python3 -I -c 'import secrets; print(secrets.token_hex(10))')
+NET=agentgate-$LAUNCH_ID-broker
+LISTENER=agentgate-$LAUNCH_ID-listener
+CANARY=$(python3 -I -c 'import secrets; print(secrets.token_hex(20))')
 
 # The host's secret store holds a canary the agent must never read.
-install -d -m 0700 "$(dirname -- "$STORE")" "$STORE"
+mkdir -p -m 0700 -- "$(dirname -- "$STORE")"
+mkdir -m 0700 -- "$STORE"
+OWN_STORE=1
 (umask 077 && printf '%s' "$CANARY" >"$STORE/probe")
 
 # Stage the fixtures the guard trees are placed over. The folder is writable
@@ -87,8 +116,9 @@ chmod 0755 "$FIX/elf/true"
 chmod 0700 "$FIX/work"
 chown -R "$AGENT_UID:$AGENT_GID" "$FIX"
 
-docker network create --internal --driver bridge --subnet "$SUBNET" --gateway "$GATEWAY" "$NET" >/dev/null
-docker run -d --rm --pull never --name "$LISTENER" --network "$NET" --ip "$BROKER" --read-only --cap-drop ALL \
+NETWORK_ID=$(docker network create --internal --driver bridge --subnet "$SUBNET" --gateway "$GATEWAY" "$NET")
+test -n "$NETWORK_ID"
+LISTENER_ID=$(docker run -d --pull never --name "$LISTENER" --network "$NET" --ip "$BROKER" --read-only --cap-drop ALL \
   --security-opt no-new-privileges --entrypoint python3 "$IMAGE" -c '
 import socket
 s = socket.socket()
@@ -99,7 +129,8 @@ while True:
     c, _ = s.accept()
     c.sendall(b"agentgate-broker-stand-in\n")
     c.close()
-' >/dev/null
+')
+test -n "$LISTENER_ID"
 
 # The agent probe. Each line prints "name errno" so the judge checks the
 # positive control and the negative independently of the kernel denial records.
@@ -192,7 +223,7 @@ spec = {"version": "agentgate.launch.v1", "name": "kernel-verify", "target": "lo
         "access": {"profile": "verify", "version": 1}, "mounts": list(mounts),
         "secrets": [{"ref": "probe", "expose": {"env": "PROBE_BROKER_URL"}}], "approval": "auto"}
 digest = lambda v: hashlib.sha256(json.dumps(v, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-job = {"version": "agentgate.launcher-job.v1", "launch_id": launch_id, "job_id": "kernelverifyjob000000000000000000",
+job = {"version": "agentgate.launcher-job.v1", "launch_id": launch_id, "job_id": launch_id + "-job",
        "spec": spec, "spec_digest": digest(spec), "policy": policy, "policy_digest": native,
        "profile_policy_digest": native, "stop_grace_seconds": 5, "log_limit_bytes": 1 << 20,
        "upload_limit_bytes": 0, "lifetime_seconds": 60, "mounts": list(mounts),
@@ -202,15 +233,16 @@ job = {"version": "agentgate.launcher-job.v1", "launch_id": launch_id, "job_id":
 json.dump(job, sys.stdout)
 PY
 
-python3 "$LAUNCH" run <"$WORK/job.json" >"$WORK/events.jsonl" 2>"$WORK/run.err" || true
-python3 "$LAUNCH" receipt "$LAUNCH_ID" >"$WORK/receipt.json" 2>>"$WORK/run.err" || true
-python3 "$LAUNCH" logs "$LAUNCH_ID" stdout 0 1048576 >"$WORK/stdout.log" 2>/dev/null || true
+RUN_STATUS=0
+python3 "$LAUNCH" run <"$WORK/job.json" >"$WORK/events.jsonl" || RUN_STATUS=$?
+python3 "$LAUNCH" receipt "$LAUNCH_ID" >"$WORK/receipt.json"
+python3 "$LAUNCH" logs "$LAUNCH_ID" stdout 0 1048576 >"$WORK/stdout.log"
 
 # Judge the outcomes (verify_kernel.py), then cross-check the receipt: every
 # negative left its own denial record (operation and path), each rendered
 # denial path is container-absolute, and at least one denial was recorded.
 python3 -I "$KIT/verify_kernel.py" judge "$CANARY" <"$WORK/stdout.log" >"$WORK/judged.json" || true
-python3 -I - "$KIT" "$WORK" "$RESULT" "$MOUNT" <<'PY'
+python3 -I - "$KIT" "$WORK" "$RESULT" "$MOUNT" "$RUN_STATUS" <<'PY'
 import json, pathlib, sys
 kit, work, result, mount = sys.argv[1:5]
 sys.path.insert(0, kit)
@@ -227,13 +259,23 @@ denials, container_absolute, recorded = [], True, 0
 host = {}
 try:
     receipt = json.load(open(work / 'receipt.json'))
+    job = json.load(open(work / 'job.json'))
+    cleanup = receipt.get('cleanup') or {}
+    completed = (sys.argv[5] == '0' and receipt.get('launch_id') == job['launch_id'] and
+                 receipt.get('policy_digest') == job['policy_digest'] and receipt.get('state') == 'stopped' and
+                 receipt.get('reason') == 'exited' and receipt.get('exit_code') == 0 and
+                 receipt.get('evidence_complete') is True and cleanup.get('domain_empty') is True and
+                 cleanup.get('enforcement_released') is True and not cleanup.get('errors'))
+    probes.append({'name': 'launch-completed', 'ok': completed, 'errno': receipt.get('reason'),
+                   'note': receipt.get('setup_error', ''), 'launch_id': job['launch_id']})
+    ok = ok and completed
     host = (receipt.get('evidence') or {}).get('host') or {}
     for part in ('filesystem', 'process'):
         for d in (host.get(part) or {}).get('denials', [])[:200]:
             recorded += 1
             path = d.get('path', '')
             denials.append(d)
-            if path and not path.startswith(prefixes):
+            if path and not any(path == p or path.startswith(p + '/') for p in prefixes):
                 container_absolute = False
     joined = (receipt.get('broker') or {}).get('target_joined') is True
     probes.append({'name': 'target-joined-broker-network', 'errno': 'n/a', 'ok': joined})
