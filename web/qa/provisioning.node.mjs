@@ -506,3 +506,52 @@ test("reloads back off while changes keep coming and recover after a quiet perio
   assert.deepEqual(seen, [{ resources: ["launch:a"] }]);
   paced.cancel();
 });
+
+function localReport() {
+  const kernel = "6.8.0-142-generic";
+  const objects = ["network_policy", "fs_access", "process_guard"].map((name) => ({
+    object: name + ".bpf.o", ok: true, programs: [{ name, ok: true }],
+  }));
+  return {
+    version: "agentgate.kernel-verification.v1", instance: "demo", kernel, ok: true,
+    checks: [
+      { stage: "preflight", ok: true, data: { kernel, ok: true } },
+      { stage: "bpf-load", ok: true, data: { ok: true, objects } },
+      { stage: "deny-overrides-allow", ok: true, detail: "rejected as expected" },
+      { stage: "probes", ok: true, data: { ok: true, probes: [{ name: "deny-read", ok: true }], denials: [{ operation: "read", path: "/example" }] } },
+    ],
+  };
+}
+
+test("the local kernel report reader keeps stage details separate from target trust", () => {
+  const sample = localReport();
+  sample.kernel_verified = true;
+  const report = M.readKernelReport(JSON.stringify(sample));
+  assert.equal(report.complete, true);
+  assert.equal("kernel_verified" in report, false);
+  assert.equal(report.stages[1].items.length, 3);
+  assert.equal(report.denials[0].detail, "/example");
+  sample.checks[1].data.objects[1].programs[0] = { name: "fs_open", ok: false, verifier_log: "x".repeat(5000) + "line 17" };
+  const inconsistent = M.readKernelReport(JSON.stringify(sample));
+  assert.equal(inconsistent.complete, false);
+  assert.equal(inconsistent.stages[1].status, "Failed");
+  assert.ok(inconsistent.stages[1].items[1].detail.endsWith("line 17"));
+  assert.ok(inconsistent.stages[1].items[1].detail.length < 4100);
+});
+
+test("incomplete files, self checks and receipts cannot masquerade as full kernel results", () => {
+  const sample = localReport();
+  sample.checks[1].data.objects.pop();
+  sample.checks[3].data.denials = [];
+  const report = M.readKernelReport(JSON.stringify(sample));
+  assert.equal(report.complete, false);
+  assert.deepEqual(report.stages.map((s) => s.status), ["Passed", "Incomplete", "Passed", "Incomplete"]);
+  sample.checks[3] = { stage: "probes", ok: false, detail: "skipped because an earlier stage failed" };
+  assert.equal(M.readKernelReport(JSON.stringify(sample)).stages[3].status, "Skipped");
+  sample.checks[2] = sample.checks[1];
+  assert.throws(() => M.readKernelReport(JSON.stringify(sample)), /repeated/);
+  sample.checks = [{ stage: "self-check", ok: true }];
+  assert.throws(() => M.readKernelReport(JSON.stringify(sample)), /self-check/);
+  assert.throws(() => M.readKernelReport('{"kernel_verified":true}'), /verify-kernel/);
+  assert.throws(() => M.readKernelReport("{"), /valid JSON/);
+});

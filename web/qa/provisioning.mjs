@@ -833,6 +833,39 @@ try {
     await text("The host does not allow /srv/repos: launches there are refused at planning.", { exact: false }).waitFor();
   });
 
+  await step("inspect a local guest report without uploading it or changing target trust", async () => {
+    await page.getByRole("button", { name: "Inspect local report" }).click();
+    const dialog = page.getByRole("dialog", { name: "Inspect kernel report" });
+    const input = dialog.getByLabel("Local kernel report");
+    const report = {
+      version: "agentgate.kernel-verification.v1", instance: "demo", kernel: "6.8.0-142-generic", ok: false,
+      checks: [
+        { stage: "preflight", ok: true, data: { kernel: "6.8.0-142-generic", ok: true } },
+        { stage: "bpf-load", ok: false, data: { ok: false, objects: [
+          { object: "fs_access.bpf.o", ok: false, programs: [{ name: "fs_open", ok: false, error: "Local diagnostic QA-7731" }] },
+        ] } },
+        { stage: "deny-overrides-allow", ok: true, detail: "rejected as expected" },
+        { stage: "probes", ok: false, detail: "skipped because an earlier stage failed" },
+      ],
+    };
+    const choose = (object) => input.setInputFiles({ name: "report.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(object)) });
+    await choose({ kernel_verified: true });
+    await dialog.getByRole("alert").waitFor();
+    await choose(report);
+    await dialog.getByText("Local diagnostic QA-7731", { exact: false }).waitFor();
+    await dialog.getByText("Skipped", { exact: true }).waitFor();
+    await checkLabels("kernel report");
+    await page.screenshot({ path: output + "/kernel-report.png" });
+    await noHorizontalScroll("kernel-report");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await text("no — not yet verified on this host").waitFor();
+    assert.equal(requests.some((req) => JSON.stringify(req).includes("QA-7731")), false);
+    await page.getByRole("button", { name: "Inspect local report" }).click();
+    assert.equal(await dialog.getByText("Local diagnostic QA-7731", { exact: false }).count(), 0);
+    await dialog.getByRole("button", { name: "Close dialog" }).click();
+  });
+
   await step("create a profile from a preset, preview a grant with the service's dry run, apply it, and see validator errors verbatim", async () => {
     await go("profiles", "alice");
     await page.getByRole("button", { name: "New profile" }).click();

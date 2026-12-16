@@ -228,3 +228,31 @@ dialog .metadata > div > code { width: 100%; }
   .topbar .avatar { display: none; }
   .profile-strip button { margin-left: 0; }
 }
+
+/* Local kernel diagnostics */
+.kernel-report { font-size: 13px; color: var(--text); line-height: 1.55; overflow-wrap: anywhere; }
+.kernel-report strong { text-align: left; margin: 0; font-weight: 600; }
+.kernel-report p { margin: 5px 0 12px; color: var(--muted); white-space: pre-wrap; }
+.diagnostic-source { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; margin: 17px 0; }
+.diagnostic-source span, .diagnostic-heading span { font-size: 12px; color: var(--muted); }
+.diagnostic-heading, .diagnostic-guide { padding: 14px 16px; background: var(--canvas); border-radius: 10px; }
+.diagnostic-heading { display: grid; gap: 3px; margin-bottom: 8px; }
+.diagnostic-heading strong { font-size: 15px; }
+.diagnostic-guide p { margin-bottom: 0; }
+.kernel-report details { border-bottom: 1px solid var(--line); }
+.kernel-report summary { display: flex; gap: 8px; align-items: center; padding: 12px 2px; color: var(--muted); cursor: pointer; }
+.kernel-report details[open] > summary { margin-bottom: 0; }
+.kernel-report summary strong { flex: 1; color: var(--text); font-size: 13px; }
+.kernel-report summary span { font-size: 12px; font-weight: 600; }
+.kernel-report summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 5px 3px; }
+.kernel-report details[open] summary::after { transform: rotate(225deg); margin-top: 5px; }
+.diagnostic-items { margin: 0 0 14px; padding: 0; list-style: none; max-height: 270px; overflow: auto; background: var(--canvas); border-radius: 8px; }
+.diagnostic-items li { padding: 10px 14px; font-size: 12px; }
+.diagnostic-items li + li { border-top: 1px solid var(--line); }
+.diagnostic-items li > div { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
+.diagnostic-items li p { margin: 4px 0 0; }
+.kernel-report .diagnostic-pass { color: var(--teal); }
+.kernel-report .diagnostic-fail { color: var(--red); }
+@media (max-width: 760px) {
+  .metadata > div > span:first-child + code { display: block; margin: 4px 0; }
+}

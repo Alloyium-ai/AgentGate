@@ -13,6 +13,7 @@ import { Enrollment, Items, Target, ago, permissions, roleText, useResource } fr
 import { Capabilities, CodeBlock, ConfirmDialog, CopyButton, Gate, KernelNotice, LiveRegion, OneTimeSecret, StateBadge } from "./prov-components";
 import { ClientPager, useClientPages } from "./prov-paging";
 import { writePin } from "./secretseal";
+import { KernelReport } from "./kernel-report";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
@@ -436,6 +437,7 @@ export function TargetDetail({ id, actor, epoch, navigate }: { id: string; actor
           <div>
             <span>Kernel verified</span>
             <strong>no — {target.kernel_verified ? "the API reported true, which protocol v1 never allows; treat as unverified" : "not yet verified on this host"}</strong>
+            <KernelReport key={target.id} />
           </div>
           <div>
             <span>Mount roots (host folders launches may mount)</span>

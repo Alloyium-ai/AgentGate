@@ -4762,6 +4762,11 @@
       "path": "web/src/workspace.tsx",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/kernel-report.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

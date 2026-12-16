@@ -23,10 +23,17 @@ For a full draft, enter the policy name, choose **Set the required baseline vers
 4. For an existing standalone appliance, run `python3 poc/ssh-diagnostic/appliance.py policy --policy ./policy.json` from the checkout using that protected file. For a new appliance, follow the [SSH guide](../poc/ssh-diagnostic/README.md). A browser save leaves the standalone appliance unchanged.
 5. For a control-plane launch, use **Launch with vN**. Check the selected profile and version, choose an active target and review the service's plan. Host folders, secrets and lifetime affect the launch. Review the effective digest separately from the base document digest.
 
-**Kernel enforcement is not verified.** No target has been verified on a BPF LSM kernel, and protocol v1 carries no
-verification report, so the API reports `kernel_verified: false` for every target and launch. Every target, plan,
-launch and receipt view says "kernel enforcement not yet verified on this host". The UI shows what the API reports and
-what was requested; it never presents a permission as proven behavior.
+## Inspect a guest diagnostic
+
+Open **Targets**, choose a host and select **Inspect local report** under **Kernel verified**.
+Choose the JSON file from the [full disposable VM check](../poc/ssh-diagnostic/README.md#verify-the-guest-kernel)
+up to 16 MiB. Failed stages open automatically. Expand **BPF programs** to inspect a specific verifier error,
+**Guarded launch** to compare probe results and **Recorded denials** to see which paths the guard recorded.
+The viewer shortens long log entries. Keep the original report for investigation.
+
+The file stays in the browser and closing the dialog clears the results. An unsigned report cannot establish which
+host produced it. Protocol v1 carries no signed verification report and always returns `kernel_verified: false`.
+Reading a file leaves the target, policies and launch permissions unchanged.
 
 ## Tasks
 

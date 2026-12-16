@@ -105,3 +105,91 @@ export const MISSING_TEXT: Record<string, string> = {
   receipt_missing: "The host ended the launch without returning an evidence receipt.",
 };
 export const missingText = (code: string) => MISSING_TEXT[code] || `The host reported the code ${code} instead of a receipt.`;
+
+// Unsigned diagnostic files stay separate from host receipts and trust decisions.
+export const MAX_DIAGNOSTIC_BYTES = 16 << 20;
+export type DiagnosticItem = { name: string; detail: string; ok?: boolean };
+export type DiagnosticStage = {
+  label: string; status: "Passed" | "Failed" | "Skipped" | "Incomplete";
+  detail: string; items: DiagnosticItem[];
+};
+const stageNames = [
+  ["preflight", "Guest kernel"],
+  ["bpf-load", "BPF programs"],
+  ["deny-overrides-allow", "Deny precedence"],
+  ["probes", "Guarded launch"],
+] as const;
+
+export function readKernelReport(raw: string) {
+  let report: ReturnType<typeof obj>;
+  try {
+    report = obj(JSON.parse(raw));
+  } catch {
+    throw new Error("This file is not valid JSON. Choose a complete verifier report.");
+  }
+  const instance = str(report?.instance);
+  if (report?.version !== "agentgate.kernel-verification.v1" || !Array.isArray(report.checks) ||
+      !instance || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(instance)) {
+    throw new Error("Choose the JSON report created by verify-kernel.sh. Launch receipts and policies use a different format.");
+  }
+  if (report.checks.length === 1 && obj(report.checks[0])?.stage === "self-check")
+    throw new Error("This is a self-check. Run the full verifier on a disposable VM to collect program and launch results.");
+  const checks = report.checks;
+  const invalid = () => new Error("This report has missing, repeated or invalid checks. Choose the original report from the VM.");
+  function list(value: unknown, max: number) {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || value.length > max) throw invalid();
+    return value.map((v) => { const row = obj(v); if (!row) throw invalid(); return row; });
+  }
+  if (checks.length !== stageNames.length) throw invalid();
+  const shorten = (value: unknown, max = 1000) => {
+    const text = str(value) || "";
+    return text.length > max ? text.slice(0, max) + "…" : text;
+  };
+  const denials: DiagnosticItem[] = [];
+  const stages = stageNames.map(([key, label]): DiagnosticStage => {
+    const check = obj(checks.find((item) => obj(item)?.stage === key));
+    if (!check || bool(check.ok) === undefined) throw invalid();
+    const detail = shorten(check.detail, 4000);
+    const data = obj(check.data);
+    const items: DiagnosticItem[] = [];
+    let incomplete = false;
+    if (key === "preflight") incomplete = !str(data?.kernel) || report?.kernel !== data?.kernel;
+    if (key === "bpf-load") {
+      const expected = new Set(["network_policy.bpf.o", "fs_access.bpf.o", "process_guard.bpf.o"]);
+      for (const file of list(data?.objects, 3)) {
+        const object = shorten(file.object, 80);
+        if (!expected.delete(object)) throw invalid();
+        const programs = list(file.programs, 64);
+        if (!programs.length || file.error || (file.ok !== true && programs.every((p) => p.ok === true))) {
+          items.push({ name: object, detail: shorten(file.error) || "Program results are missing or inconsistent.", ok: false });
+        }
+        for (const program of programs) {
+          if (!str(program.name)) throw invalid();
+          const log = str(program.verifier_log);
+          items.push({ name: shorten(program.name, 120), ok: bool(program.ok),
+            detail: [object, shorten(program.error), log && log.slice(-4000)].filter(Boolean).join("\n") });
+        }
+      }
+      incomplete ||= expected.size > 0;
+    }
+    if (key === "probes") {
+      for (const probe of list(data?.probes, 256)) {
+        if (!str(probe.name)) throw invalid();
+        items.push({ name: shorten(probe.name, 120), ok: bool(probe.ok),
+          detail: [shorten(probe.errno), shorten(probe.note), shorten(probe.launch_id)].filter(Boolean).join(" · ") });
+      }
+      for (const denial of list(data?.denials, 128)) {
+        denials.push({ name: shorten(denial.operation, 100) || "Unknown operation", detail: shorten(denial.path) || "No path recorded" });
+      }
+      incomplete = !items.length || !denials.length;
+    }
+    if (key !== "deny-overrides-allow" && data?.ok !== true) incomplete = true;
+    const failed = !check.ok || data?.ok === false || items.some((row) => row.ok === false);
+    const status = failed ? (!check.ok && detail.startsWith("skipped because ") ? "Skipped" : "Failed")
+      : incomplete || items.some((row) => row.ok !== true) ? "Incomplete" : "Passed";
+    return { label, status, detail, items };
+  });
+  return { instance, kernel: shorten(report.kernel, 128) || "Unknown kernel", stages, denials,
+    complete: report.ok === true && stages.every((stage) => stage.status === "Passed") };
+}
