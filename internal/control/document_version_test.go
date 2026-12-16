@@ -13,15 +13,15 @@ import (
 func fullDocumentFixture() policy.Document {
 	extensions := map[string]json.RawMessage{}
 	templates := []string{}
-	doc := policy.Document{SchemaVersion: policy.Version, Profile: policy.KernelProfile, RequiredCapabilities: []string{}, Defaults: &policy.Defaults{"deny", "deny", "deny"}, RuntimeTemplates: &templates,
-		Files:     &policy.Files{Defaults: policy.FileDefaults{"deny", "deny"}, ResourceUse: "recheck-and-terminate", Rules: []policy.FileRule{{ID: "one-read", Selector: policy.Selector{"exact", "/work/one"}, Operations: []string{"read"}, Effect: "allow"}}},
+	doc := policy.Document{SchemaVersion: policy.Version, Profile: policy.KernelProfile, RequiredCapabilities: []string{}, Defaults: &policy.Defaults{RegisteredOperations: "deny", UnmatchedResources: "deny", MissingManagedPolicy: "deny"}, RuntimeTemplates: &templates,
+		Files:     &policy.Files{Defaults: policy.FileDefaults{Read: "deny", Write: "deny"}, ResourceUse: "recheck-and-terminate", Rules: []policy.FileRule{{ID: "one-read", Selector: policy.Selector{Kind: "exact", Path: "/work/one"}, Operations: []string{"read"}, Effect: "allow"}}},
 		Programs:  &policy.Programs{Default: "deny", Rules: []policy.ProgramRule{}},
-		Network:   &policy.Network{Default: "deny", Rules: []policy.NetworkRule{}, DNS: policy.DNS{"trusted-forwarder.v1", "validate-chain", "remove-expired-authorization"}},
+		Network:   &policy.Network{Default: "deny", Rules: []policy.NetworkRule{}, DNS: policy.DNS{ResolverProfile: "trusted-forwarder.v1", CNAME: "validate-chain", Expiry: "remove-expired-authorization"}},
 		Sockets:   &policy.SocketPolicy{Default: "deny", Rules: []policy.SocketRule{}},
-		Identity:  &policy.Identity{"local-enrollment", true, true, true, true, "job-cgroup", "inherit"},
-		Runtime:   &policy.Runtime{Profile: "managed-unprivileged.v1", UID: 65534, GID: 65534, SupplementaryGroups: []int{}, Capabilities: []string{}, NoNewPrivileges: true, Seccomp: policy.Seccomp{"explicit-allowlist-notify.v2", "x86_64", "deny", []string{}}},
-		Lifecycle: &policy.Lifecycle{"owned-baseline", 20, "restore-baseline", "terminate-job", "pinned-generation-reconcile"},
-		Evidence:  &policy.Evidence{"node-chain-authority-batch.v1", 0, 500, 5}, Extensions: &extensions,
+		Identity:  &policy.Identity{TrustSource: "local-enrollment", ProofOfPossession: true, JobBinding: true, NodeBinding: true, BootBinding: true, ProcessDomain: "job-cgroup", Descendants: "inherit"},
+		Runtime:   &policy.Runtime{Profile: "managed-unprivileged.v1", UID: 65534, GID: 65534, SupplementaryGroups: []int{}, Capabilities: []string{}, NoNewPrivileges: true, Seccomp: policy.Seccomp{Profile: "explicit-allowlist-notify.v2", Architecture: "x86_64", Default: "deny", AllowSyscalls: []string{}}},
+		Lifecycle: &policy.Lifecycle{BaselineVersion: "owned-baseline", DurationSeconds: 20, Release: "restore-baseline", Revoke: "terminate-job", Recovery: "pinned-generation-reconcile"},
+		Evidence:  &policy.Evidence{Profile: "node-chain-authority-batch.v1", MaxReportedLoss: 0, BatchEvents: 500, BatchSeconds: 5}, Extensions: &extensions,
 	}
 	doc.RequiredCapabilities, _ = policy.Requirements(doc)
 	return doc

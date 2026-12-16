@@ -135,25 +135,27 @@ export function PolicyFields({
           </p>
         </fieldset>
       );
+    const isRule = path.endsWith(".rules");
+    const itemTitle = isRule ? "Rule" : title;
     return (
       <fieldset id={id}>
         <legend>
-          {title} · {items.length} item(s)
+          {title} · {items.length}
         </legend>
         {note}
-        {!items.length && <p className="form-note">No rule. No allowance.</p>}
+        {!items.length && <p className="form-note">{isRule ? "No rules defined." : "No entries."}</p>}
         {items.map((item, index) => (
           <div className="policy-rule" key={index}>
             <div className="panel-title">
               <strong>
-                {title} {index + 1}
+                {itemTitle} {index + 1}
               </strong>
               <button
                 type="button"
                 className="secondary"
                 onClick={() => onChange(items.filter((_, i) => i !== index))}
               >
-                Remove {title.toLowerCase()} {index + 1}
+                Remove {itemTitle.toLowerCase()} {index + 1}
               </button>
             </div>
             {schema.items && (
@@ -182,7 +184,7 @@ export function PolicyFields({
             onChange([...items, initialValue(schema.items!, root)])
           }
         >
-          Add {title.toLowerCase()} item
+          {isRule ? "Add rule" : "Add to " + title.toLowerCase()}
         </button>
       </fieldset>
     );

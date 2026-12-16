@@ -523,7 +523,7 @@ func TestAuthenticatedInventoryIsSignedAndReadOnly(t *testing.T) {
 		t.Fatal("the inventory read failed", status, string(raw))
 	}
 	key := ed25519.NewKeyFromSeed([]byte(strings.Repeat("n", 32))).Public().(ed25519.PublicKey)
-	if _, err := lifecycle.VerifyNodeInventory(inventory, map[string]ed25519.PublicKey{"node-one/node-key": key}, lifecycle.Identity{"node-one", "boot-one"}, time.Now().Unix(), 30*time.Second); err != nil {
+	if _, err := lifecycle.VerifyNodeInventory(inventory, map[string]ed25519.PublicKey{"node-one/node-key": key}, lifecycle.Identity{NodeID: "node-one", BootID: "boot-one"}, time.Now().Unix(), 30*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	if f.operations.prepares.Load() != 0 || f.operations.runs.Load() != 0 {

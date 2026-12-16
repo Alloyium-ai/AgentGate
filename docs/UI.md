@@ -1,8 +1,27 @@
 # The web UI: provision, grant access and launch agents
 
-The React app in `web/` is one of the two clients of the control plane; the other is the `agentgate` CLI
-([CLI.md](CLI.md)). Both call the same `/api/v1` endpoints with the same roles, so anything one can do the other can
-do, and every action lands in the same audit log. The contract they build on is [PROVISIONING.md](PROVISIONING.md).
+The React app in `web/` and the [CLI](CLI.md) use the [provisioning API](PROVISIONING.md) and the same role checks. Press **Ctrl K** or **⌘ K** to find an available page. The overview guides the first launch and then shows target health, launch states, upcoming expirations and requests waiting for you.
+
+![The first-launch checklist and policy shortcuts on an empty deployment](images/overview.png)
+
+## Choose the right policy
+
+| Workflow | Start here | Result |
+| --- | --- | --- |
+| Edit a base SSH document or prepare an agent launch | **Access profiles** | A versioned `agentgate.network-poc.v1` or `agentgate.poc.v2` document. Only v2 can be selected for a launch. |
+| Review broader permissions and target capabilities | **Policies → Policy builder** | A full contract draft. It can be submitted for review. Approval, publication and workload admission remain blocked. |
+
+For a full draft, enter the policy name, choose **Set the required baseline version** and specify the baseline you intend to review. Under **Files**, use **Add rule**, choose a selector, operation and effect, then inspect **Requested permissions**. Defaults deny unmatched access. The preview lists requested allowances. Deny rules and specificity can restrict these further.
+
+**JSON / YAML** edits the same draft. Apply validated source or discard the edits to resume guided editing. Enter a draft reason to save. Validation errors link to the affected fields. A submitted version is immutable. Create a new version to propose a correction.
+
+## Move a policy between SSH and the browser
+
+1. Under **Access profiles → Import JSON**, enter a profile name, choose a file or paste its content, and record a reason. The [full example](../poc/ssh-diagnostic/policy.full.example.json) exercises v2. The limit is 16 KiB. Keep taskboard tokens and other credentials out of the policy.
+2. Open the profile. Review the digest, version history and changes. Use **Change access** to stage changes. Preview the current edits before applying them. A changed reason, edit or parent invalidates the preview.
+3. Select a version and choose **Export vN JSON** to download its base policy. The export excludes launch settings and secrets. Store it in a private directory as a regular file owned by the operator, mode `0600`. Verify the taskboard endpoint and resolver settings against the intended instance.
+4. For an existing standalone appliance, run `python3 poc/ssh-diagnostic/appliance.py policy --policy ./policy.json` from the checkout using that protected file. For a new appliance, follow the [SSH guide](../poc/ssh-diagnostic/README.md). A browser save leaves the standalone appliance unchanged.
+5. For a control-plane launch, use **Launch with vN**. Check the selected profile and version, choose an active target and review the service's plan. Host folders, secrets and lifetime affect the launch. Review the effective digest separately from the base document digest.
 
 **Kernel enforcement is not verified.** No target has been verified on a BPF LSM kernel, and protocol v1 carries no
 verification report, so the API reports `kernel_verified: false` for every target and launch. Every target, plan,
@@ -176,8 +195,7 @@ after a plan and sends exactly the planned document; editing the form afterwards
 
 "A different person" in this section means a different person as the service knows it: the service compares the
 approver's subject (`local:alice`, `oidc:...`) with the requester's and with the subjects an administrator linked as the
-same person. **Linked identities** (administrators) lists those groups; `agentgate identity link` and `unlink` change
-them. Accounts nobody linked count as different people, so each person should hold one account with the launcher or
+same person. Administrators can use **Identity & SSO → Link accounts**, unlink a subject with a reason and confirmation, or use `agentgate identity link` and `unlink`. See [the OIDC setup guide](ENTERPRISE.md#set-up-single-sign-on-in-community) for group mappings and the signed deployment procedure. Accounts nobody linked count as different people, so each person should hold one account with the launcher or
 approver role, or have their accounts linked ([PROVISIONING.md](PROVISIONING.md)).
 
 **Launches** lists launches newest first with state, target, requester, lifetime and remaining time. The service applies
@@ -251,11 +269,11 @@ rule again; hiding is never the control.
 | Create a profile without launch approval; change a profile's approval setting | | | | | | yes |
 | Plan, launch and stop launches (any launch) | | | | yes | | yes |
 | Approve or reject a launch (never one you or a subject linked to you requested) | | | | | yes | yes |
-| See linked identities | | | | | | yes |
+| View and manage identity links | | | | | | yes |
 | List, store and delete secrets | | | | | | yes |
 | Create, list and revoke your own API tokens | yes | yes | yes | yes | yes | yes (all tokens) |
 
-Navigation: *Launch* appears for launchers and administrators, *Secrets* and *Linked identities* for administrators,
+Navigation: *Launch agent* appears for launchers and administrators, *Secrets* and *Identity & SSO* for administrators,
 *API tokens* for any signed-in person with a role.
 
 ## UI and CLI
@@ -267,7 +285,7 @@ Navigation: *Launch* appears for launchers and administrators, *Secrets* and *Li
 | Approve host key | `target approve-key NAME` | `POST /targets/{id}/approve-key` |
 | New enrollment token, Rename, Retire | `target enroll`, `target rename`, `target retire` | `POST …/enrollment`, `PATCH`, `DELETE /targets/{id}` |
 | Mount roots… | `target mount-roots NAME --root PATH` | `POST /targets/{id}/mount-roots` |
-| Linked identities (list) | `identity ls`, `identity link`, `identity unlink` | `GET`, `POST`, `DELETE /identity-links` |
+| Identity & SSO (linked accounts) | `identity ls`, `identity link`, `identity unlink` | `GET`, `POST`, `DELETE /identity-links` |
 | Access profiles, versions, compare | `profile ls`, `profile show`, `profile versions` | `GET /profiles…` |
 | New profile | `profile new NAME --preset P` | `POST /profiles` |
 | Change access: preview / apply | `grant P ACTION … --dry-run` / `grant P ACTION …` | `POST /profiles/{id}/versions/{n}/grants` |
@@ -311,6 +329,8 @@ QA_OUTPUT=/tmp/qa npm run test:provisioning-browser
 QA_OUTPUT=/tmp/qa npm run test:policy-browser
 ```
 
+The [Community integration test](DEVELOPMENT.md#browser-integration-test) also runs a real service and a loopback identity provider.
+
 The browser QA needs a build and Playwright's Chromium. Where the pinned Playwright's browser is not downloaded, point
 `QA_CHROMIUM` at an installed one, for example `/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell`.
 
@@ -346,10 +366,7 @@ The browser QA needs a build and Playwright's Chromium. Where the pinned Playwri
 ## Limits
 
 - Kernel enforcement is unverified everywhere; the UI only reports what the API says.
-- The browser flows are tested against an owned API fixture whose answers are checked, field by field, against
-  answers of the real service (`web/qa/fixtures/api`, recorded by `internal/control/web_fixtures_test.go`, which drives
-  the real service over HTTP with an in-process fake host). They were not run against a deployed service, and the
-  sealing code was checked against the Go package's vector and its `Open`, not against a real host.
+- Policy authoring, identity changes and sign-in are tested against a real Community process with a test issuer. Launch execution and secret sealing use controlled host fixtures. The Go service records response shapes under `web/qa/fixtures/api`. Live hosts and customer identity providers still require separate checks.
 - Browser pins live in `localStorage`: a private window or cleared site data loses them, and the page then asks for the
   fingerprint again. They are not shared with the CLI.
 - The receipt check only works while the dialog that sealed the secret is open, because the browser keeps the receipt

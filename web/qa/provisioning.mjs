@@ -318,6 +318,10 @@ function api(method, path, query, input, headers) {
   }
   if (expireSessionOnNextRead) throw new Fail(401, "session_expired", "The browser session expired or was revoked.");
   if (path === "overview") return {};
+  if (path === "identity-settings") {
+    need("admin");
+    return {local:true, oidc:true, issuer:"https://sso.example.test", callback_url:"https://control.example.test/auth/callback", session_seconds:1800, group_roles:{operators:["launcher"],security:["approver"]}};
+  }
   if (path === "access-presets") return { items: presets, actions: ["read"], revoke_kinds: ["read"] };
   if (area === "targets") {
     if (method === "GET" && !id) return { items: targets };
@@ -843,6 +847,7 @@ try {
     await text("not limited to particular sites").waitFor();
     await page.getByRole("button", { name: "Show policy JSON" }).click();
     assert.ok((await page.getByLabel("Policy JSON (read-only)").innerText()).includes('"agentgate.poc.v2"'));
+    await page.getByRole("button", {name: "Files", exact:true}).click();
     const read = page.locator(".grant-list", { has: page.getByRole("heading", { name: "Read", exact: true }) });
     await read.getByRole("textbox").fill("/srv/data");
     await read.getByRole("button", { name: "Stage read" }).click();
@@ -872,11 +877,13 @@ try {
     await page.waitForURL(/#\/profiles\/python-dev\/2$/, { timeout: 5000 }).catch(() => { throw new Error("url " + page.url()); });
     await page.getByRole("heading", { name: "What can this agent do? (v2)" }).waitFor();
     await page.locator("text=Changes from v1").waitFor();
+    await page.getByRole("button", {name: "Files", exact:true}).click();
     const exec = page.locator(".grant-list", { has: page.getByRole("heading", { name: "Execute", exact: true }) });
     await exec.getByRole("textbox").fill("/var/lib/agentgate/workspace/bin");
     await exec.getByRole("button", { name: "Stage exec" }).click();
     await page.locator(".access-editor").getByRole("textbox", { name: "Reason", exact: true }).fill("Run built tools");
-    await page.getByRole("button", { name: "Apply as version 3" }).click();
+    assert.equal(await page.getByRole("button", { name: "Apply as version 3" }).isDisabled(), true);
+    await page.getByRole("button", { name: "Preview (dry run)" }).click();
     await text("overlaps the writable tree /var/lib/agentgate/workspace; writable trees never run code").waitFor();
     await text("grant_conflict").waitFor();
     assert.equal(versions[profiles[0].id].length, 2);
@@ -1411,10 +1418,18 @@ try {
     await go("identities", "alice");
     await page.getByRole("cell", { name: "local:alice, oidc:alice" }).waitFor();
     await text("agentgate identity link SUBJECT SUBJECT").waitFor();
+    await page.getByRole("button", {name:"Plan single sign-on"}).click();
+    await page.getByLabel("Public client ID").fill("control");
+    await page.getByLabel("Test group membership").fill("unknown");
+    await text("Sign-in denied. No roles match these groups.").waitFor();
+    await page.getByLabel("Test group membership").fill("operators\nsecurity");
+    await text("Matched roles · launcher, approver").waitFor();
+    await text("Copy settings fragment").waitFor();
+    await page.getByRole("button",{name:"Close draft"}).click();
     await go("identities", "vic");
     await text("Only an administrator sees linked identities. Your roles: viewer.").waitFor();
     const nav = await page.getByRole("navigation", { name: "Main navigation" }).innerText();
-    assert.ok(!nav.includes("Linked identities"), "a viewer's navigation offers linked identities");
+    assert.ok(!nav.includes("Identity & SSO"), "a viewer's navigation offers linked identities");
   });
 
   await step("a viewer sees disabled controls with reasons and no launch or secret pages", async () => {

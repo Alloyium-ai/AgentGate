@@ -113,6 +113,10 @@ func apiDescription(op apiOperation) map[string]any {
 		responses[code] = map[string]any{"description": "The operation failed with a structured error and request ID.", "content": map[string]any{"application/json": map[string]any{"schema": map[string]string{"$ref": "#/components/schemas/Error"}}}}
 	}
 	v := map[string]any{"summary": op.method + " " + op.path, "x-required-scope": op.scope, "parameters": apiParameters(op), "responses": responses, "security": []any{map[string]any{"cookieSession": []string{}}, map[string]any{"signedServiceProof": []string{}}}}
+	if op.path == "identity-settings" {
+		v["security"] = []any{map[string]any{"cookieSession": []string{}}}
+		responses["200"] = map[string]any{"description": "Active sign-in methods, issuer, callback URL, session lifetime in seconds and group-to-role mappings. No credentials."}
+	}
 	if op.body != "" {
 		v["requestBody"] = map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": map[string]string{"$ref": "#/components/schemas/" + op.body}}}}
 	}
@@ -131,6 +135,7 @@ func OpenAPI() map[string]any {
 		ops = append(ops, apiOperation{path: read.path, method: "get", scope: read.scope})
 	}
 	ops = append(ops,
+		apiOperation{"identity-settings", "get", "identities:admin (human)", "", false, false},
 		apiOperation{"users", "get", "users:write (human)", "", false, false},
 		apiOperation{"users", "post", "users:write (human)", "UserInput", false, false},
 		apiOperation{"policies", "post", "policy:write (human)", "CreatePolicy", false, false},

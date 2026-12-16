@@ -6,7 +6,7 @@
 // prov_*.go. Every permission check here only decides what the page offers;
 // the service enforces every role again.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Actor, ApiError, api } from "./api";
 import { pacedReload, pathTouched, subscribeChanges } from "./changes";
 export { pacedReload, parseChange, pathTouched, publishChange, subscribeChanges } from "./changes";
@@ -391,19 +391,21 @@ const LIVENESS_MS = 60000;
 // changes or the page unmounts, so leaving a page never applies a late reply.
 // It reloads when epoch changes and when the change stream names what the
 // path shows (pathTouched), paced by pacedReload.
-export function useResource<T>(path: string | null, epoch = 0) {
-  const [data, setData] = useState<T>();
-  const [error, setError] = useState<unknown>();
-  const [loading, setLoading] = useState(Boolean(path));
+export function useResource<T>(path: string | null, epoch = 0, watch?: (data: T) => string) {
+  // A launch may switch between two profiles with the same version number.
+  // Never let data (or an error) from the old path describe the new one.
+  const [result, setResult] = useState<{ path: string; data?: T; error?: unknown }>();
   const [tick, setTick] = useState(0);
-  const loaded = useRef(false);
+  const current = result?.path === path ? result : undefined;
+  // The API accepts names, but the event stream identifies records by ID.
+  const watchPath = current?.data && watch ? watch(current.data) : path;
   useEffect(() => {
-    if (!path) return;
+    if (!watchPath) return;
     const paced = pacedReload(() => setTick((x) => x + 1));
     const off = subscribeChanges((notice) => {
-      if (pathTouched(path, notice.resources)) paced.hit();
+      if (pathTouched(watchPath, notice.resources)) paced.hit();
     });
-    const liveness = path.startsWith("targets")
+    const liveness = watchPath.startsWith("targets")
       ? setInterval(() => {
           if (document.visibilityState === "visible") setTick((x) => x + 1);
         }, LIVENESS_MS)
@@ -413,29 +415,23 @@ export function useResource<T>(path: string | null, epoch = 0) {
       paced.cancel();
       clearInterval(liveness);
     };
-  }, [path]);
+  }, [watchPath]);
   useEffect(() => {
     if (!path) {
-      setLoading(false);
+      setResult(undefined);
       return;
     }
     const controller = new AbortController();
-    setLoading(!loaded.current);
     api<T>(path, "GET", undefined, undefined, undefined, controller.signal)
-      .then((value) => {
-        loaded.current = true;
-        setData(value);
-        setError(undefined);
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ path, data });
       })
-      .catch((cause) => {
-        if (!controller.signal.aborted) setError(cause);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+      .catch((error) => {
+        if (!controller.signal.aborted) setResult({ path, error });
       });
     return () => controller.abort();
   }, [path, epoch, tick]);
-  return { data, error, loading, reload: () => setTick((x) => x + 1), setData };
+  return { data: current?.data, error: current?.error, loading: Boolean(path && !current), reload: () => setTick((x) => x + 1) };
 }
 
 export function isApiError(error: unknown, code?: string): error is ApiError {

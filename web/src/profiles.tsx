@@ -6,40 +6,67 @@
 // a stored version never changes.
 
 import React, { useMemo, useState } from "react";
-import { ArrowLeft, History, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, FileUp, History, Layers, Plus, Rocket, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { Actor, ApiError, api, when } from "./api";
 import { Empty, ErrorBox, Loading, Modal, SectionTitle } from "./components";
 import { GrantEdit, GrantResult, Items, Preset, Profile, ProfileVersion, permissions, roleText, useResource } from "./prov-api";
 import { AccessSummary, ConfirmDialog, DiffTable, Digest, Gate, KernelNotice, LiveRegion, RiskBadge, ServerMessages } from "./prov-components";
 import { DEVICES, EXPLAIN, MOUNT_ROOT, SIGNALS, WEB_PROTOCOLS, describeEdit, diffDocuments, editIssue, mountsOf, webLabel, webOf } from "./access-model";
+import { duplicateKey } from "./launch-spec";
+import { PolicySwitcher } from "./policy-profile";
 import { ClientPager, useClientPages } from "./prov-paging";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 type Presets = { items: Preset[]; actions: string[]; revoke_kinds: string[] };
 
-function CreateProfile({ actor, onClose, onDone }: { actor: Actor; onClose: () => void; onDone: (name: string) => void }) {
+const POLICY_BYTES = 16384;
+function parseProfile(text: string) {
+  if (new TextEncoder().encode(text).length > POLICY_BYTES) throw new Error("The policy exceeds 16 KiB.");
+  const value = JSON.parse(text);
+  const duplicate = duplicateKey(text);
+  if (duplicate !== undefined) throw new Error("Duplicate policy field " + duplicate);
+  if (!value || !["agentgate.network-poc.v1","agentgate.poc.v2"].includes(value.version))
+    throw new Error("Choose an AgentGate SSH policy (network v1 or full v2).");
+  if (value.mode) throw new Error("Import a base policy without launch mode or lifetime overrides.");
+  return value;
+}
+
+function downloadPolicy(name: string, v: ProfileVersion) {
+  // Use compact JSON so the downloaded base policy still fits the SSH limit.
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(v.document)], {type:"application/json"}));
+  link.download = name + "-v" + v.number + ".json";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href), 1000);
+}
+
+function CreateProfile({ actor, onClose, onDone, start }: { actor: Actor; start: string; onClose: () => void; onDone: (name: string) => void }) {
   const p = permissions(actor);
   const presets = useResource<Presets>("access-presets");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [source, setSource] = useState("preset");
-  const [preset, setPreset] = useState("");
+  const [source, setSource] = useState(start === "import" ? "import" : "preset");
+  const [preset, setPreset] = useState(start === "import" ? "" : start);
+  const [policyText, setPolicyText] = useState("");
+  const [reading, setReading] = useState(false);
   const [requireApproval, setRequireApproval] = useState(true);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const chosen = presets.data?.items.find((x) => x.name === preset);
-  const ready = NAME.test(name) && reason.trim().length >= 3 && (source !== "preset" || Boolean(preset));
+  const ready = NAME.test(name) && reason.trim().length >= 3 && !reading && (source !== "preset" || Boolean(chosen)) && (source !== "import" || Boolean(policyText.trim()));
   return (
     <Modal title="Create an access profile" onClose={onClose}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
+          if (!ready || busy) return;
           setBusy(true);
           setError(undefined);
           try {
             const body: Record<string, unknown> = { name, description, reason };
             if (source === "preset") body.preset = preset;
+            if (source === "import") body.document = parseProfile(policyText);
             if (!requireApproval) body.require_approval = false;
             await api("profiles", "POST", body);
             onDone(name);
@@ -62,12 +89,31 @@ function CreateProfile({ actor, onClose, onDone }: { actor: Actor; onClose: () =
           <legend>Start from</legend>
           <label className="check-row">
             <input type="radio" name="source" checked={source === "preset"} onChange={() => setSource("preset")} />
-            <span>A preset (web, filesystem and process sections from a named starting point)</span>
+            <span>Start with a preset</span>
           </label>
           <label className="check-row">
             <input type="radio" name="source" checked={source === "example"} onChange={() => setSource("example")} />
             <span>The shipped example policy (policy.full.example.json: HTTP, HTTPS and QUIC, workspace and /tmp writable)</span>
           </label>
+          <label className="check-row">
+            <input type="radio" name="source" checked={source === "import"} onChange={() => setSource("import")} />
+            <span>Import an SSH policy</span>
+          </label>
+          {source==="import" && <>
+            <p className="form-note">Choose policy.json or paste a base policy up to 16 KiB. Only v2 profiles support launches. Keep the taskboard token separate.</p>
+            <label>Policy file<input type="file" accept=".json,application/json" disabled={reading || busy} onChange={async event=>{
+              const file = event.target.files?.[0];
+              if (!file) return;
+              setPolicyText("");
+              setError(undefined);
+              setReading(true);
+              try {
+                if (file.size>POLICY_BYTES) throw new Error("The policy exceeds 16 KiB.");
+                setPolicyText(new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()));
+              } catch (e) {setError(e);} finally {setReading(false);}
+            }}/></label>
+            <label>SSH policy JSON<textarea rows={6} required spellCheck={false} className="mono" disabled={reading} value={policyText} onChange={e=>{setPolicyText(e.target.value);setError(undefined);}}/></label>
+          </>}
           {source === "preset" &&
             (presets.error ? (
               <ErrorBox error={presets.error} />
@@ -84,11 +130,11 @@ function CreateProfile({ actor, onClose, onDone }: { actor: Actor; onClose: () =
                 </select>
               </label>
             ))}
-          {chosen && (
+          {source === "preset" && chosen && (
             <div className="preset-card">
               <p>{chosen.description}</p>
               <p className="form-note">
-                Public web: {chosen.web.length ? chosen.web.join(", ") : "none"} · writable: {[chosen.filesystem.workspace, ...chosen.filesystem.scratch].join(", ")} · execute:{" "}
+                Public web: {chosen.web?.length ? chosen.web.join(", ") : "none"} · writable: {[chosen.filesystem.workspace, ...(chosen.filesystem.scratch || [])].join(", ")} · execute:{" "}
                 {chosen.filesystem.execute.join(", ")}
               </p>
             </div>
@@ -124,34 +170,46 @@ function CreateProfile({ actor, onClose, onDone }: { actor: Actor; onClose: () =
 export function Profiles({ actor, epoch, navigate }: { actor: Actor; epoch: number; navigate: (p: string) => void }) {
   const p = permissions(actor);
   const { data, error, loading } = useResource<Items<Profile>>("profiles", epoch);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<string>();
+  const presets = useResource<Presets>(p.editProfiles ? "access-presets" : null);
+  const [approval, setApproval] = useState("");
+  const auto = (x: Profile) => !x.require_approval && x.approved_version === x.latest_version && Boolean(x.approved_digest);
   const [search, setSearch] = useState("");
-  const items = (data?.items || []).filter((x) => (x.name + " " + x.description).toLowerCase().includes(search.toLowerCase()));
+  const items = (data?.items || []).filter((x) => (x.name + " " + x.description).toLowerCase().includes(search.trim().toLowerCase()) && (!approval || auto(x) === (approval === "auto")));
   const pages = useClientPages(items, 25);
   return (
     <>
       <SectionTitle
         eyebrow="ACCESS"
         title="Access profiles"
-        text="Each profile is a chain of immutable versions. A launch names one exact version; editing creates the next version and never changes a running launch."
+        text="Define what an agent can reach, read and run. Each SSH or Docker launch uses one exact version."
         action={
-          <Gate allowed={p.editProfiles} reason={`Creating profiles needs the editor role. Your roles: ${roleText(actor)}.`} onClick={() => setCreating(true)}>
+          <div className="actions-row">
+          {p.editProfiles && <button className="secondary" onClick={()=>setCreating("import")}><FileUp size={16}/> Import JSON</button>}
+          <Gate allowed={p.editProfiles} reason={`Creating profiles needs the editor role. Your roles: ${roleText(actor)}.`} onClick={() => setCreating("")}>
             <Plus size={17} aria-hidden="true" /> New profile
           </Gate>
+          </div>
         }
       />
+      <PolicySwitcher page="profiles"/>
       <div className="table-toolbar">
         <label className="search">
-          <input placeholder="Search profiles" aria-label="Search profiles" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Search size={16}/>
+          <input placeholder="Search profiles" aria-label="Search profiles" value={search} onChange={(e) => {setSearch(e.target.value);pages.setPage(0);}} />
         </label>
-        <span>{items.length} profiles</span>
+        <select className="approval-filter" aria-label="Latest version approval" value={approval} onChange={e=>{setApproval(e.target.value);pages.setPage(0);}}>
+          <option value="">All approval rules</option><option value="required">Second person required</option><option value="auto">Eligible for auto-approval</option>
+        </select>
+        <span>{items.length} {items.length===1 ? "profile" : "profiles"}</span>
       </div>
       {error ? (
         <ErrorBox error={error} />
       ) : loading ? (
         <Loading />
       ) : !items.length ? (
-        <Empty title="No access profiles" text="Create a profile from a preset, then grant or revoke access with typed edits." />
+        search || approval ? <Empty title="No matching profiles" text="Try another name or approval rule." action={<button className="secondary" onClick={()=>{setSearch(""); setApproval("");}}>Clear filters</button>}/>
+        : <Empty title="No access profiles yet" text={p.editProfiles ? "Choose a preset below or import an existing SSH policy. New profiles require a second person to approve launches by default." : "An editor can create profiles for this workspace."} />
       ) : (
         <div className="table-wrap">
           <table>
@@ -173,12 +231,13 @@ export function Profiles({ actor, epoch, navigate }: { actor: Actor; epoch: numb
                     </button>
                     <small>{x.description || "No description"}</small>
                   </td>
-                  <td>v{x.latest_version}</td>
+                  <td><span className="badge">v{x.latest_version}</span></td>
                   <td>
-                    {!x.require_approval && x.approved_version ? (
-                      <span className="badge">Launcher may start v{x.approved_version} alone</span>
+                    {auto(x) ? (
+                      <span className="badge allowed">Eligible for auto-approval</span>
                     ) : (
-                      <span className="badge pending">Second person required</span>
+                      <><span className="badge pending">Second person required</span>
+                      {!x.require_approval && x.approved_version && <small>Exception for v{x.approved_version} only</small>}</>
                     )}
                   </td>
                   <td>
@@ -192,12 +251,22 @@ export function Profiles({ actor, epoch, navigate }: { actor: Actor; epoch: numb
         </div>
       )}
       <ClientPager {...pages} bound={500} />
-      {creating && (
-        <CreateProfile
+      {p.editProfiles && !search && !approval && <section className="starter">
+        <h2>Start from a preset</h2>
+        {presets.error ? <ErrorBox error={presets.error}/> : presets.loading ? <Loading/> :
+          <div className="policy-grid">{presets.data?.items.map(x=>
+            <button key={x.name} className="policy-card" onClick={()=>setCreating(x.name)}>
+              <div><span className="policy-icon"><Layers size={18}/></span><ArrowRight size={16}/></div>
+              <h3>{x.name}</h3><p>{x.description}</p>
+              <footer>{x.web?.length ? x.web.join(" · ").toUpperCase() : "No public web"}</footer>
+            </button>)}</div>}
+      </section>}
+      {creating !== undefined && (
+        <CreateProfile start={creating}
           actor={actor}
-          onClose={() => setCreating(false)}
+          onClose={() => setCreating(undefined)}
           onDone={(name) => {
-            setCreating(false);
+            setCreating(undefined);
             navigate(`profiles/${name}`);
           }}
         />
@@ -361,6 +430,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
   const doc = latest.document;
   const fs = doc.filesystem;
   const presets = useResource<Presets>("access-presets");
+  const [area, setArea] = useState("Network");
   const [staged, setStaged] = useState<GrantEdit[]>([]);
   const [upgrade, setUpgrade] = useState(false);
   const [reason, setReason] = useState("");
@@ -375,11 +445,16 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
   const [signal, setSignal] = useState("");
   const [preset, setPreset] = useState("");
   const [announce, setAnnounce] = useState("");
-  const stage = (edit: GrantEdit) => {
+  const invalidate = () => {
+    setError(undefined);
     setPreview(undefined);
     setPreviewError(undefined);
     setResult(undefined);
-    setStaged((s) => (s.length >= 16 ? s : [...s, edit]));
+  };
+  const stage = (edit: GrantEdit) => {
+    if (busy || staged.length >= 16) return;
+    invalidate();
+    setStaged([...staged, edit]);
     setAnnounce(`Staged: ${describeEdit(edit).text}`);
   };
   const edits = staged.map((e) => (upgrade ? { ...e, upgrade_to_v2: true } : e));
@@ -401,21 +476,26 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
       <LiveRegion message={announce} />
       <div className="panel-title">
         <div>
-          <h2 id="editor-title">Change access (rolls forward to version {latest.number + 1})</h2>
-          <p>Edits apply to the latest version only, in the order listed. Nothing changes until you apply; the stored versions never change.</p>
+          <h2 id="editor-title" tabIndex={-1}>Change access (rolls forward to version {latest.number + 1})</h2>
+          <p>Controls show stored permissions. Stage edits in order, preview their combined effect, then save a new version.</p>
         </div>
       </div>
+      <fieldset className="policy-form-shell" disabled={Boolean(busy)}>
       {doc.version !== "agentgate.poc.v2" && (
         <label className="check-row warn-row">
-          <input type="checkbox" checked={upgrade} onChange={(e) => setUpgrade(e.target.checked)} />
+          <input type="checkbox" checked={upgrade} onChange={(e) => {invalidate();setUpgrade(e.target.checked);}} />
           <span>
             Upgrade to version two (filesystem and process controls) with these edits
             <small>This version has network controls only and cannot launch. Upgrading keeps every network field and adds the example's host controls.</small>
           </span>
         </label>
       )}
-      <details open>
-        <summary>Network</summary>
+      <div className="editor-modes" role="group" aria-label="Access area">
+        {["Network","Files","Mounts","Processes","Memory","Presets"].map(a=>
+          <button key={a} type="button" aria-pressed={area===a} onClick={()=>setArea(a)}>{a}</button>)}
+      </div>
+      <fieldset className="policy-form-shell" disabled={staged.length>=16}>
+      <div hidden={area!=="Network"}>
         <div className="grant-list">
           <div className="grant-list-head">
             <h4>Public web</h4>
@@ -442,7 +522,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
           </div>
           <p className="form-note">{EXPLAIN.dns.plain}</p>
           <ul>
-            {doc.dns.resolvers.map((ip) => (
+            {(doc.dns.resolvers || []).map((ip) => (
               <li key={ip}>
                 <code>{ip}</code>
                 <button type="button" className="icon-button" aria-label={`Remove resolver ${ip}`} onClick={() => stage({ action: "revoke", kind: "dns", values: [ip] })}>
@@ -473,24 +553,22 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
         <p className="form-note">
           Default {doc.default}, IPv6 {doc.ipv6}, task board {doc.taskboard.address}:{doc.taskboard.port}. These are fixed by the policy format.
         </p>
-      </details>
-      <details open>
-        <summary>Files</summary>
+      </div>
+      <div hidden={area!=="Files"}>
         {fs ? (
           <>
             <PathList title="Workspace" kind="write" explain={EXPLAIN.workspace} paths={[fs.workspace]} readOnly="The workspace is always writable and never executable; it cannot be revoked. Use deny to hide a subtree of it." />
-            <PathList title="Write" kind="write" explain={EXPLAIN.write} paths={fs.scratch.filter(notMount)} onAdd={(x) => stage({ action: "write", values: [x] })} onRemove={(x) => stage({ action: "revoke", kind: "write", values: [x] })} />
-            <PathList title="Read" kind="read" explain={EXPLAIN.read} paths={fs.read_only.filter(notMount)} onAdd={(x) => stage({ action: "read", values: [x] })} onRemove={(x) => stage({ action: "revoke", kind: "read", values: [x] })} />
-            <PathList title="Execute" kind="exec" explain={EXPLAIN.exec} paths={fs.execute} onAdd={(x) => stage({ action: "exec", values: [x] })} onRemove={(x) => stage({ action: "revoke", kind: "exec", values: [x] })} />
-            <DeviceList devices={fs.devices} onAdd={(d) => stage({ action: "device", values: [d] })} onRemove={(d) => stage({ action: "revoke", kind: "device", values: [d] })} />
-            <PathList title="Deny" kind="deny" explain={EXPLAIN.deny} paths={fs.deny} onAdd={(x) => stage({ action: "deny", values: [x] })} onRemove={(x) => stage({ action: "revoke", kind: "deny", values: [x] })} />
+            <PathList title="Write" kind="write" explain={EXPLAIN.write} paths={(fs.scratch || []).filter(notMount)} onAdd={(x) => stage({ action: "write", values: [x] })} onRemove={(x) => stage({ action: "revoke", kind: "write", values: [x] })} />
+            <PathList title="Read" kind="read" explain={EXPLAIN.read} paths={(fs.read_only || []).filter(notMount)} onAdd={(x) => stage({ action: "read", values: [x] })} onRemove={(x) => stage({ action: "revoke", kind: "read", values: [x] })} />
+            <PathList title="Execute" kind="exec" explain={EXPLAIN.exec} paths={fs.execute || []} onAdd={(x) => stage({ action: "exec", values: [x] })} onRemove={(x) => stage({ action: "revoke", kind: "exec", values: [x] })} />
+            <DeviceList devices={fs.devices || []} onAdd={(d) => stage({ action: "device", values: [d] })} onRemove={(d) => stage({ action: "revoke", kind: "device", values: [d] })} />
+            <PathList title="Deny" kind="deny" explain={EXPLAIN.deny} paths={fs.deny || []} onAdd={(x) => stage({ action: "deny", values: [x] })} onRemove={(x) => stage({ action: "revoke", kind: "deny", values: [x] })} />
           </>
         ) : (
           <p className="form-note">This version has no filesystem section. Stage an edit with the upgrade option to add one.</p>
         )}
-      </details>
-      <details open>
-        <summary>Mounts (host folders)</summary>
+      </div>
+      <div hidden={area!=="Mounts"}>
         <p className="form-note">
           A profile reserves a host folder name and its mode. The launch chooses which host folder is bound there (or a read-only snapshot copy), and the
           target must support it. {EXPLAIN.mountRW.plain}
@@ -533,9 +611,8 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
             Stage host folder
           </button>
         </div>
-      </details>
-      <details open>
-        <summary>Processes</summary>
+      </div>
+      <div hidden={area!=="Processes"}>
         <p className="form-note">{EXPLAIN.signals.plain}</p>
         <ul className="plain-list">
           {(doc.process?.signals || []).map((s) => (
@@ -552,7 +629,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
             Allow a signal
             <select value={signal} onChange={(e) => setSignal(e.target.value)}>
               <option value="">Choose</option>
-              {SIGNALS.filter((s) => !doc.process?.signals.includes(s)).map((s) => (
+              {SIGNALS.filter((s) => !doc.process?.signals?.includes(s)).map((s) => (
                 <option key={s}>{s}</option>
               ))}
             </select>
@@ -569,16 +646,14 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
             Stage signal
           </button>
         </div>
-      </details>
-      <details open>
-        <summary>Memory</summary>
+      </div>
+      <div hidden={area!=="Memory"}>
         <p className="form-note">{fs?.memory.anonymous_execute ? EXPLAIN.anonOn.plain : EXPLAIN.anonOff.plain}</p>
         <button type="button" className="secondary" onClick={() => stage(fs?.memory.anonymous_execute ? { action: "revoke", kind: "anon-exec" } : { action: "anon-exec" })}>
           {fs?.memory.anonymous_execute ? "Stage turn off executable anonymous memory" : "Stage turn on executable anonymous memory"}
         </button>
-      </details>
-      <details>
-        <summary>Replace with a preset</summary>
+      </div>
+      <div hidden={area!=="Presets"}>
         <p className="form-note">A preset replaces the web, filesystem and process sections. DNS and the task board stay.</p>
         <div className="inline-add">
           <label>
@@ -596,7 +671,9 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
             Stage preset
           </button>
         </div>
-      </details>
+      </div>
+      </fieldset>
+      {staged.length>=16 && <p role="status">You reached the 16-edit limit. Remove an edit or apply this batch.</p>}
       <h3 className="subheading">Staged changes ({staged.length} of 16)</h3>
       {staged.length ? (
         <ol className="staged">
@@ -607,7 +684,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
                 <span>{d.text}</span>
                 <RiskBadge risk={d.risk} />
                 <code className="verbatim">{JSON.stringify(e)}</code>
-                <button type="button" className="icon-button" aria-label={`Unstage change ${i + 1}`} onClick={() => setStaged(staged.filter((_, n) => n !== i))}>
+                <button type="button" className="icon-button" aria-label={`Unstage change ${i + 1}`} onClick={() => {invalidate();setStaged(staged.filter((_, n) => n !== i));}}>
                   <Trash2 size={15} />
                 </button>
               </li>
@@ -624,7 +701,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
       ))}
       <label>
         Reason
-        <textarea value={reason} onChange={(e) => setReason(e.target.value)} minLength={3} maxLength={512} placeholder="Why this access is needed" />
+        <textarea value={reason} onChange={(e) => {invalidate();setReason(e.target.value);}} minLength={3} maxLength={512} placeholder="Why this access is needed" />
       </label>
       <div className="version-actions">
         <button
@@ -637,7 +714,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
             setPreviewError(undefined);
             try {
               const out = await api<GrantResult>(`profiles/${profile.id}/versions/${latest.number}/grants`, "POST", { ...body, dry_run: true });
-              if (out.dry_run !== true) throw new Error("The service did not confirm a dry run. Nothing is shown as a preview.");
+              if (out.dry_run !== true || out.from_digest !== latest.digest || out.from_version !== latest.number) throw new Error("The service did not confirm a dry run. Nothing is shown as a preview.");
               setPreview(out);
             } catch (cause) {
               setPreviewError(cause);
@@ -650,7 +727,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
         </button>
         <button
           type="button"
-          disabled={!canSend}
+          disabled={!canSend || !preview?.changed}
           onClick={async () => {
             setBusy("apply");
             setError(undefined);
@@ -671,6 +748,8 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
           {busy === "apply" ? "Applying…" : `Apply as version ${latest.number + 1}`}
         </button>
       </div>
+      </fieldset>
+      {!preview && staged.length>0 && <p className="form-note">Enter a reason and preview the changes to enable Apply.</p>}
       {preview && (
         <div className="preview" aria-live="polite">
           <h3 className="subheading">Dry run: the service's result (nothing was stored)</h3>
@@ -716,10 +795,10 @@ function DocumentVersion({ profile, latest, onClose, onDone }: { profile: Profil
       onConfirm={async (reason) => {
         let document: unknown;
         try {
-          document = JSON.parse(text);
+          document = parseProfile(text);
         } catch (e) {
           setParseError((e as Error).message);
-          throw new Error("The document is not valid JSON.");
+          throw new Error("Review the policy document and try again.");
         }
         const v = await api<ProfileVersion>(`profiles/${profile.id}/versions`, "POST", { parent_version: latest.number, document, reason });
         onDone(v.number);
@@ -740,8 +819,8 @@ function DocumentVersion({ profile, latest, onClose, onDone }: { profile: Profil
 
 export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate }: { id: string; selected?: number; actor: Actor; epoch: number; navigate: (p: string) => void }) {
   const p = permissions(actor);
-  const profile = useResource<Profile>(`profiles/${encodeURIComponent(profileRef)}`, epoch);
-  const versions = useResource<Items<ProfileVersion>>(`profiles/${encodeURIComponent(profileRef)}/versions`, epoch);
+  const profile = useResource<Profile>(`profiles/${encodeURIComponent(profileRef)}`, epoch, (profile) => "profiles/" + profile.id);
+  const versions = useResource<Items<ProfileVersion>>(`profiles/${encodeURIComponent(profileRef)}/versions`, epoch, (versions) => "profiles/" + (versions.items[0]?.profile_id || profileRef));
   const [compare, setCompare] = useState<number>();
   const [dialog, setDialog] = useState<"approval" | "require" | "document">();
   const [applied, setApplied] = useState<Applied>();
@@ -751,7 +830,10 @@ export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate
   if (profile.error || versions.error || !profile.data) return <ErrorBox error={profile.error || versions.error} />;
   const prof = profile.data;
   const latest = list[0];
-  const current = list.find((v) => v.number === selected) || latest;
+  const current = selected === undefined ? latest : list.find((v) => v.number === selected);
+  if (!current && selected && applied?.result.version?.number === selected && selected > latest?.number) return <Loading />;
+  if (!current) return <><button className="back-link" onClick={()=>navigate("profiles/"+prof.name)}>Latest version</button>
+    <ErrorBox error={new Error("This version is unavailable. Check the version number or open the latest version.")}/></>;
   const parent = current?.parent_id ? byID.get(current.parent_id) : undefined;
   const other = compare ? list.find((v) => v.number === compare) : undefined;
   const chain: number[] = [];
@@ -766,7 +848,17 @@ export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate
       <button className="back-link" onClick={() => navigate("profiles")}>
         <ArrowLeft size={15} /> All profiles
       </button>
-      <SectionTitle eyebrow="ACCESS PROFILE" title={prof.name} text={prof.description || "An immutable chain of access versions."} action={<span className="badge">latest v{prof.latest_version}</span>} />
+      <SectionTitle eyebrow="ACCESS PROFILE" title={prof.name} text={prof.description || "SSH and Docker access profile"} action={<div className="actions-row">
+        <button className="secondary" onClick={()=>downloadPolicy(prof.name, current)}><Download size={16}/> Export v{current.number} JSON</button>
+        {p.launch && current.document.version === "agentgate.poc.v2" && <button onClick={()=>navigate(`launch/profile/${prof.name}/${current.number}`)}><Rocket size={16}/> Launch with v{current.number}</button>}
+      </div>}/>
+      <div className="profile-strip">
+        <span className="badge">v{current.number}{current.number===latest.number ? " · latest" : ""}</span>
+        <span>{webOf(current.document).length ? webOf(current.document).join(" · ").toUpperCase() : "No public web"}</span>
+        <span>{current.document.filesystem ? "Filesystem and process controls" : "Network only · upgrade required for launch"}</span>
+        <KernelNotice compact/>
+        {p.editProfiles && current.id===latest.id && <button className="text-button" onClick={()=>document.getElementById("editor-title")?.focus()}>Change access <ArrowRight size={14}/></button>}
+      </div>
       <section className="panel approval-panel">
         <div className="panel-title">
           <h2>Launch approval</h2>
@@ -816,7 +908,7 @@ export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate
           </Gate>
         )}
       </section>
-      <div className="detail-grid">
+      <div className="detail-grid profile-detail">
         <div>
           {current && (
             <>
@@ -850,13 +942,17 @@ export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate
                   </div>
                 </div>
                 <h3 className="subheading">Changes from {parent ? `v${parent.number}` : "nothing (first version)"}</h3>
-                <DiffTable rows={diffDocuments(parent?.document, current.document)} />
+                <details className="version-changes" open={Boolean(parent)}>
+                  <summary>View permission changes</summary>
+                  <DiffTable rows={diffDocuments(parent?.document, current.document)} />
+                </details>
               </section>
               <AccessSummary doc={current.document} title={`What can this agent do? (v${current.number})`} />
             </>
           )}
           {applied && <AppliedResult applied={applied} onDismiss={() => setApplied(undefined)} />}
-          {latest && (
+          {current.id !== latest.id && <div className="policy-note">This is a historical version. <button className="text-button" onClick={()=>navigate("profiles/"+prof.name)}>Edit latest v{latest.number}</button></div>}
+          <div hidden={current.id!==latest.id}>
             <AccessEditor
               key={latest.id}
               profile={prof}
@@ -867,8 +963,8 @@ export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate
                 reload(a.result.version?.number);
               }}
             />
-          )}
-          {latest && p.editProfiles && (
+          </div>
+          {current.id === latest.id && p.editProfiles && (
             <details className="panel advanced">
               <summary>Advanced: new version from a document</summary>
               <button type="button" className="secondary" onClick={() => setDialog("document")}>
@@ -884,7 +980,7 @@ export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate
           </div>
           <div className="version-list">
             {list.map((v) => (
-              <button key={v.id} className={current?.id === v.id ? "selected" : ""} aria-current={current?.id === v.id ? "true" : undefined} onClick={() => navigate(`profiles/${prof.name}/${v.number}`)}>
+              <button key={v.id} className={current?.id === v.id ? "selected" : ""} aria-current={current?.id === v.id ? "true" : undefined} onClick={() => {setCompare(undefined);navigate(`profiles/${prof.name}/${v.number}`);}}>
                 <span className="version-number">{v.number}</span>
                 <div>
                   <strong>Version {v.number}</strong>

@@ -17,16 +17,12 @@ The bridge exposes `/task` and `/auth-probe`; other paths and methods return 403
 This is a one-task read bridge. General taskboard API scope and identity remain incomplete.
 An allowed IP can serve several hostnames. The guard enforces endpoints, not HTTP host or TLS names on a shared IP.
 
-To change what the agent may reach, use the `grant` command instead of editing JSON: see [Granting access](#granting-access).
+To change what the agent may reach, use [Granting access](#granting-access) or [edit a version in the browser and export the policy](../../docs/UI.md#move-a-policy-between-ssh-and-the-browser).
 
 ## Quickstart: provision, grant, launch (control plane)
 
 One end-to-end walkthrough of the control plane (service, UI, `agentgate` CLI, `agentgate-hostd`) on one disposable
-BPF-LSM VM that is both the service host and the first target. **It has never been run as a whole.** The service,
-CLI and UI were tested in process, with fake host agents speaking the real host protocol; the launch runtime and
-`install.sh` were tested with Docker and systemd stand-ins. Docker, Docker Compose, systemd, a real
-`agentgate-hostd`, the broker container and a BPF LSM kernel were never exercised, so every launch reports
-`kernel_verified: false`.
+BPF-LSM VM that is both the service host and the first target. **The complete VM walkthrough remains unverified.** The browser tests exercise Community, signed SQLite state and a loopback identity provider. Launch tests use host and workload stand-ins. This walkthrough still requires a real host, broker and BPF-LSM kernel. Every launch reports `kernel_verified: false`.
 
 Before you start, prepare the VM exactly as in [Prerequisites](#prerequisites),
 [Build the portable artifacts](#build-the-portable-artifacts) and [Configure the VM](#configure-the-vm) (instance

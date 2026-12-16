@@ -20,12 +20,29 @@ Pass that identifier as the final verifier argument to require an exact match.
 
 ## Build targets
 
-`docker build --target web-tests .` runs both declared web QA commands after the web build and TypeScript check.
-The browser test uses a local mock server inside the build step. It performs no workload or provider request.
+`docker build --target web-tests .` runs the web unit tests, build, TypeScript check, dependency audit and two offline browser suites.
+The full policy and provisioning suites use local API fixtures. They perform no workload or provider requests.
 `docker build --target go .` runs the Go race suite with bounded package parallelism and builds both public commands.
-`docker build --target bpf .` compiles the selected BPF object without loading it.
+`docker build --target bpf .` compiles the inspection, network, filesystem and process BPF objects without loading them.
 A source-only export uses `docker build --target runtime .` before inventory generation.
 The published preview already includes its inventory; `docker build .` packages that inventory and retains dependency notices.
+
+## Browser integration test
+
+From the repository root on Linux, use Go 1.26, Node 24, npm, OpenSSL, Make and Chromium. The test creates an isolated service, a temporary signed SQLite store, a loopback HTTPS front and a test OIDC issuer. All accounts and secrets are temporary. It needs no external identity provider or target. The test issuer is excluded from `make agentgate` and the runtime image.
+
+```sh
+make build/community build/browser-issuer
+cd web
+npm ci --ignore-scripts
+npm run build
+npx playwright install chromium
+QA_OUTPUT="$(mktemp -d)" npm run test:community-browser
+```
+
+To use an existing browser, omit the Playwright install and set `QA_CHROMIUM` to its executable. Set `QA_OUTPUT` to an owned directory to retain the screenshots. `QA_COMMUNITY` and `QA_ISSUER` override the default binaries in `build/`.
+
+The test logs in locally, round-trips both SSH policy versions, invalidates a dry run, persists a new version, opens the launch form for that version and submits a full draft. It checks user roles, identity linking, audit results, mobile layouts and keyboard navigation. It then publishes the actual planner fragment, restarts the service and exercises OIDC with a denied group and a viewer. The synthetic provider checks the redirect and PKCE. No workload runs.
 
 ## Dependency records
 

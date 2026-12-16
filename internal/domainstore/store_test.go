@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"golang.org/x/sys/unix"
 	"os"
 	"os/exec"
@@ -236,10 +237,10 @@ func waitStopped(t *testing.T, p lifecycle.HeldProcess) {
 	defer deadline.Stop()
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()
-	for stoppedProcess(p) != nil {
+	for err := stoppedProcess(p); err != nil; err = stoppedProcess(p) {
 		select {
 		case <-deadline.C:
-			t.Fatal("owned helper did not stop")
+			t.Fatalf("owned helper did not stop: %v", err)
 		case <-ticker.C:
 		}
 	}
@@ -266,7 +267,23 @@ func TestPlacementRequiresMeasuredStoppedSingleThreadProcess(t *testing.T) {
 	if err = command.Process.Signal(unix.SIGSTOP); err != nil {
 		t.Fatal(err)
 	}
-	waitStopped(t, p)
+	// CONFIG_PROC_CHILDREN is optional. On kernels without it the guard
+	// must refuse even a stopped helper. Confirm SIGSTOP independently and
+	// check this refusal instead of waiting for an impossible success.
+	if _, err := os.Stat("/proc/thread-self/children"); os.IsNotExist(err) {
+		var status unix.WaitStatus
+		if _, err := unix.Wait4(p.PID, &status, unix.WUNTRACED, nil); err != nil || !status.Stopped() {
+			t.Fatalf("cannot confirm helper stop: %v (%v)", status, err)
+		}
+		if _, err := os.Stat(fmt.Sprintf("/proc/%d/task/%d/children", p.PID, p.PID)); !os.IsNotExist(err) {
+			t.Fatalf("unexpected child list access: %v", err)
+		}
+		if err := stoppedProcess(p); err == nil || err.Error() != "the held helper already has descendants" {
+			t.Fatalf("missing child list did not block placement: %v", err)
+		}
+	} else {
+		waitStopped(t, p)
+	}
 	wrong := p
 	wrong.StartTimeTicks++
 	if stoppedProcess(wrong) == nil {

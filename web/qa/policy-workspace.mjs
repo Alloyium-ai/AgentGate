@@ -196,7 +196,7 @@ try {
     .getByRole("heading", { name: "Full policy builder", exact: true })
     .waitFor();
   await page
-    .getByText("No rule. No allowance.", { exact: true })
+    .getByText("No rules defined.", { exact: true })
     .first()
     .waitFor();
   assert.equal(
@@ -224,7 +224,7 @@ try {
     .fill("reviewed-baseline");
   const files = page.locator('details.policy-section[data-section="files"]');
   await files
-    .getByRole("button", { name: "Add rules item", exact: true })
+    .getByRole("button", { name: "Add rule", exact: true })
     .click();
   assert.equal(
     await page
@@ -329,6 +329,7 @@ try {
   await page
     .getByRole("cell", { name: "exact: /work/input", exact: true })
     .waitFor();
+  await page.getByRole("button", {name:"JSON / YAML", exact:true}).click();
   const advanced = page.getByLabel("Full policy source", { exact: true });
   const modified = JSON.parse(await advanced.inputValue());
   modified.unknown = true;

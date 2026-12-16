@@ -1,6 +1,23 @@
 # AgentGate
 
-A kernel-level firewall for AI agents.
+AgentGate lets a team define what a coding agent may reach, review a launch and trace the decision back to a policy version. The SSH and Docker guard is experimental. Kernel enforcement still needs verification on the supported disposable VM.
+
+## Start in the browser
+
+Use the [control plane setup](poc/ssh-diagnostic/README.md#quickstart-provision-grant-launch-control-plane) to run Community, then sign in at the configured HTTPS origin. The [browser integration test](docs/DEVELOPMENT.md#browser-integration-test) exercises the UI and real service locally without enrolling a host.
+
+| Goal | Where to start |
+| --- | --- |
+| Restrict an SSH or Docker workload | **Access profiles** → choose a preset or import a policy. Stage changes, review the dry run and save an immutable version. Export the base JSON or choose **Launch with vN** for a v2 profile. |
+| Review a launch | **Overview** → **Needs attention**. Review the exact version, target, mounts, secrets and lifetime. |
+| Draft a full policy | **Policy builder** → guided rules or JSON/YAML. Drafts can be submitted for review. Approval, publication and admission remain blocked pending kernel qualification. |
+| Manage access | **Local users** and **Identity & SSO**. Preview provider group mappings, link accounts and review identity events in the audit log. |
+
+![Full policy builder with a default-deny policy and one requested read permission](docs/images/policy-builder.png)
+
+[UI walkthrough](docs/UI.md) · [SSO setup and enterprise proposal](docs/ENTERPRISE.md) · [Provisioning API](docs/PROVISIONING.md) · [CLI](docs/CLI.md)
+
+## Guarded SSH appliance
 
 Start with the [guarded SSH POC](poc/ssh-diagnostic/README.md) and its [editable JSON policy](poc/ssh-diagnostic/policy.example.json).
 On a supported Linux Docker/KVM host, one command provisions the guarded VM and coding container:
@@ -17,7 +34,7 @@ It denies other endpoints and IPv6. An independent kernel boundary blocks LAN ac
 The one-task bridge keeps its upstream token outside the target.
 
 Edit the installed `policy.json` through the management connection. The next SSH command validates and applies the edit.
-The audit records the effective policy digest. The POC uses JSON directly; its browser UI is separate.
+The audit records the effective policy digest. The browser can import and export the base SSH JSON. Installing an export on a standalone appliance is an explicit [operator step](docs/UI.md#move-a-policy-between-ssh-and-the-browser).
 The guide includes the owned VM prerequisites, Docker builds, setup, command examples, and audit instructions.
 
 This is experimental software. The SSH POC supports a focused network flow with a 25-second command cutoff.
@@ -41,17 +58,9 @@ REST API, UI and CLI; the host agent; the launch runtime on the guarded-target p
 sealed secret relay; packaging (`make agentgate`, `deploy/install.sh`, compose files); and a kernel verification kit
 (`poc/ssh-diagnostic/verify-kernel.sh`).
 
-**Tested in the build sandbox only.** Go unit and integration tests run in process: the real service, host agent,
-host protocol and broker, with fake hosts, a TLS fake upstream, and Docker and the guard replaced by recorders. Python
-tests run the launch runtime, grants and the verification kit's logic against fakes. The UI has node unit tests and
-Playwright runs against a mock whose answers are checked against answers recorded from the real service. The BPF build
-target compiles the programs; compiling loads nothing into a kernel.
+**Verified in isolation.** The Go race suite runs in a container. Python tests use controlled stand-ins for the appliance, runtime and kernel probes. Browser tests cover fixture-based launches, approvals and secret handling. A separate Chromium test uses the real Community service, signed configuration, SQLite, HTTPS and a local test OIDC provider. It checks policy import and export, version persistence, review, role boundaries and identity changes. BPF compilation checks the build only.
 
-**Never run.** No BPF LSM program has been loaded by a kernel's verifier or enforced anything: no BPF-LSM kernel was
-available. No Docker daemon ran a target, a guard, a broker container or a compose file. No systemd unit was installed
-or started. Nothing ran on a real host: there has been no end-to-end launch, no real DNS or upstream API, and every
-launch reports `kernel_verified: false`. Treat every enforcement claim in these documents as untested until the steps
-below pass.
+**Still unverified.** This branch needs an end-to-end run with the configured host daemon, Docker workload, credential broker, real upstream and supported BPF-LSM kernel. The current protocol reports `kernel_verified: false` for every launch. A successful UI test cannot qualify host enforcement.
 
 **Reviews.** Two independent adversarial review rounds examined this code. The findings they confirmed were fixed in
 follow-up commits with regression tests (the pull request lists them); a review does not show that no defect remains.
@@ -67,7 +76,7 @@ with data you need:
 3. Build the artifacts and target images and configure the instance `demo` as in the POC guide
    ([Build the portable artifacts](poc/ssh-diagnostic/README.md#build-the-portable-artifacts),
    [Configure the VM](poc/ssh-diagnostic/README.md#configure-the-vm)).
-4. Run `poc/ssh-diagnostic/verify-kernel.sh --self-check`, then
+4. Run `sudo poc/ssh-diagnostic/verify-kernel.sh --instance demo --self-check`, then
    `sudo poc/ssh-diagnostic/verify-kernel.sh --instance demo --report ./verify-report.json`.
 5. Read the report: each BPF program's verifier result is reported verbatim, and every behaviour probe states what it
    expected and what it saw. Expect first-boot failures. The kit never sets `kernel_verified`; check the kernel
@@ -85,9 +94,9 @@ docker build --target bpf -t agentgate-preview-bpf .
 docker build -t agentgate-source-preview .
 ```
 
-The web target runs the schema unit tests and the isolated browser workspace test.
+The web-tests target runs the unit tests and the policy and provisioning browser suites.
 The Go target runs the race suite and builds the local service and the limited node entrypoint.
-The BPF target compiles the selected inspection program. Compilation does not load a kernel program or qualify its behavior.
+The BPF target compiles the inspection, network, filesystem and process programs. Compilation does not load a kernel program or qualify its behavior.
 Read [development instructions](docs/DEVELOPMENT.md) for source verification, dependency records and test prerequisites.
 
 This preview supplies source and build recipes. It supplies no public registry artifact or production deployment.

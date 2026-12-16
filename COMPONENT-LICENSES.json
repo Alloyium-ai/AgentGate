@@ -4722,6 +4722,46 @@
       "path": "web/src/identities.tsx",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": ".dockerignore",
+      "kind": "metadata",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "docs/ENTERPRISE.md",
+      "kind": "documentation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "docs/images/overview.png",
+      "kind": "documentation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "docs/images/policy-builder.png",
+      "kind": "documentation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "internal/control/oidctest/cmd/browser-issuer/main.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/qa/community.mjs",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/workspace.css",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/workspace.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

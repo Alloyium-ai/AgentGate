@@ -404,7 +404,7 @@ func (s *Server) read(w http.ResponseWriter, r *http.Request, a Actor) (any, int
 	if !valid {
 		return nil, 0, fail(404, "not_found", "The API endpoint does not exist.")
 	}
-	scope := map[string]string{"users": "users:write", "overview": "policy:read", "session": "policy:read", "policies": "policy:read", "versions": "policy:read", "requests": "request:read", "runs": "run:read", "audit": "audit:read", "agents": "agents:read", "admissions": "admission:read", "trust": "policy:read", "policy-schema": "policy:read", "policy-documents": "policy:read", "target-reports": "target:read", "openapi.json": "policy:read", "events": "policy:read"}[name]
+	scope := map[string]string{"identity-settings": "identities:admin", "users": "users:write", "overview": "policy:read", "session": "policy:read", "policies": "policy:read", "versions": "policy:read", "requests": "request:read", "runs": "run:read", "audit": "audit:read", "agents": "agents:read", "admissions": "admission:read", "trust": "policy:read", "policy-schema": "policy:read", "policy-documents": "policy:read", "target-reports": "target:read", "openapi.json": "policy:read", "events": "policy:read"}[name]
 	if scope == "" {
 		return nil, 0, fail(404, "not_found", "The API endpoint does not exist.")
 	}
@@ -424,6 +424,28 @@ func (s *Server) read(w http.ResponseWriter, r *http.Request, a Actor) (any, int
 		}
 		value, err := s.Store.PolicyDocument(tail[1])
 		return value, 200, err
+	case "identity-settings":
+		// Only browser administrators may inspect the active identity policy.
+		// Always read the signed configuration. Never serialize AuthConfig,
+		// which also holds the client secret.
+		if err := require(a, "identities:admin", true); err != nil {
+			return nil, 0, err
+		}
+		cfg := s.Auth.Config
+		if s.Auth.CurrentConfig != nil {
+			cfg, err = s.Auth.CurrentConfig()
+			if err != nil {
+				return nil, 0, err
+			}
+		}
+		return map[string]any{
+			"local":           s.Auth.LocalEnabled(),
+			"oidc":            s.Auth.Verifier != nil,
+			"issuer":          cfg.Issuer,
+			"callback_url":    strings.TrimRight(cfg.PublicURL, "/") + "/auth/callback",
+			"session_seconds": int(cfg.SessionLifetime / time.Second),
+			"group_roles":     cfg.GroupRoles,
+		}, 200, nil
 	case "users":
 		if !s.Store.LocalIdentity || a.Kind != "human" || !strings.HasPrefix(a.Subject, "local:") {
 			return nil, 0, fail(403, "forbidden", "Local user administration requires a human administrator.")

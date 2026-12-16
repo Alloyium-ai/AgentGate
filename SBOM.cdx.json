@@ -6,8 +6,8 @@
     "component": {
       "type": "application",
       "name": "AgentGate experimental source preview",
-      "bom-ref": "agentgate-community-sha256:c8f641d11234c8c25569f39dc264e4209d07cff8510d5af93835ec774a6fb10f",
-      "version": "c8f641d11234c8c25569f39dc264e4209d07cff8510d5af93835ec774a6fb10f",
+      "bom-ref": "agentgate-community-sha256:0b75c5c41105d93522e2a94aadad6d9852746861e8785dc2ee21c9e467d139e2",
+      "version": "0b75c5c41105d93522e2a94aadad6d9852746861e8785dc2ee21c9e467d139e2",
       "licenses": [
         {
           "expression": "Apache-2.0 AND GPL-2.0-only AND CC-BY-4.0"
@@ -2637,9 +2637,9 @@
     {
       "type": "library",
       "name": "vite",
-      "version": "6.4.4",
-      "bom-ref": "npm:80e1cf3d091316b80a3f60125a504ab005622e2dae47919d56178010434de3cd",
-      "purl": "pkg:npm/vite@6.4.4",
+      "version": "6.4.6",
+      "bom-ref": "npm:912ca3f2c9373b742fe90e85673a819df3fbf2bf4adbf8c0cc618514708c662f",
+      "purl": "pkg:npm/vite@6.4.6",
       "licenses": [
         {
           "license": {
@@ -2654,7 +2654,7 @@
         },
         {
           "name": "agentgate:download-integrity",
-          "value": "sha512-xGjU/SyjeNyb0E4KxXBvYz/1C+3JXuujvf2hXNOtnlcE+58o5ajd9N2/n2VhkiJvpCP2qQasnUpx5PXNeI+p1Q=="
+          "value": "sha512-RtsraAwEG68idOA6iUOoIpOlcSKROnf815aIq9qHTSrDNpLoBrBa12suyfcEd8qn0xwOVQI1Yhm1GbmTjF600A=="
         },
         {
           "name": "agentgate:source-inventory-scope",
@@ -2665,7 +2665,7 @@
   ],
   "dependencies": [
     {
-      "ref": "agentgate-community-sha256:c8f641d11234c8c25569f39dc264e4209d07cff8510d5af93835ec774a6fb10f",
+      "ref": "agentgate-community-sha256:0b75c5c41105d93522e2a94aadad6d9852746861e8785dc2ee21c9e467d139e2",
       "dependsOn": [
         "go:2541d82ddb2b8ba3d27a97c402bcea4adf292fb7400a4d232e88124a36614f8d",
         "go:7cd0fd73658571a4ab2334be1ac87f9ed461507df19e51be2096b612ae6f1b0d",
@@ -2759,7 +2759,7 @@
         "npm:fb44bb1759049d47dc323e85d5dfd27da2098c3890e5202f3a94b34da177ebcf",
         "npm:8cc5728c7cdcc7abf0e50d1faeded5a88f80da1e1720754c176cd1539b931d77",
         "npm:0208c1aaef0ccd7a0fc0409cab96bdaef5ac0661f23d7cb852ba8907d71a4ea7",
-        "npm:80e1cf3d091316b80a3f60125a504ab005622e2dae47919d56178010434de3cd"
+        "npm:912ca3f2c9373b742fe90e85673a819df3fbf2bf4adbf8c0cc618514708c662f"
       ]
     }
   ]

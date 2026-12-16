@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dan Metcalf
+.git
+build
+web/dist
+web/node_modules
+web/qa-output
+**/__pycache__
+**/*.pyc
+**/*.token
+**/*.key
+**/*.pem
+.env
+.env.*

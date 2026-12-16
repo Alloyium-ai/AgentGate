@@ -21,10 +21,8 @@ kernel. Every launch record states that, until a verification report says otherw
 ## Single surface
 
 - **Service:** `cmd/community` (built as `community`; the image runs it) owns state, users, roles, approvals and audit.
-- **UI:** the React app has Overview, Targets, Access profiles, Launch, Launches, Secrets, API tokens and Linked
-  identities pages for the provisioning API. They use only `/api/v1`.
-- **CLI:** `cmd/agentgate` is a thin client of the same API. It holds no policy logic of its own. Anything the CLI can
-  do, the UI can do, and the reverse, because both call the same endpoints.
+- The [browser workspace](UI.md) combines launch operations, profile editing, full-policy drafting, audit and identity administration.
+- The CLI in `cmd/agentgate` uses the same provisioning API. Local account administration and the OIDC settings planner require a browser session. Host installation and signed deployment configuration remain operator tasks.
 - **Host agent:** `agentgate-hostd` runs on each target. It makes only outbound calls to the service, verifies every job
   signature, and is the only component that touches Docker, cgroups, BPF or the appliance scripts.
 - **Bring-up:** `agentgate up` starts the service, enrolls this machine as a target, and prints the UI address.
@@ -367,6 +365,7 @@ the service's error envelope (`{"error":{"code","message"},"request_id"}`). Ever
 | `/secrets` | GET, POST | admin | metadata only; POST carries a `secretseal` envelope sealed to the target's published seal key, and the broker settings |
 | `/secrets/{id}` | DELETE | admin | queue removal from the host (refused while a live launch uses it) |
 | `/secrets/{id}/receipt` | GET | admin | the host's receipt for the relayed envelope, for the sealing client to verify |
+| `/identity-settings` | GET | human admin session | current sign-in methods, issuer, callback URL, session limit and group roles. Excludes client credentials. See [SSO setup](ENTERPRISE.md#set-up-single-sign-on-in-community). |
 | `/identity-links` | GET, POST, DELETE | admin | the subjects linked as one person; link 2 to 8 subjects (`{subjects, reason}`; groups merge); unlink one (`{subject, reason}`; never a group holding your own subject) |
 | `/api-tokens` | GET, POST | any human (session) | list own tokens (admin: all); create one, shown once |
 | `/api-tokens/{id}` | DELETE | holder or admin | revoke |
@@ -879,16 +878,15 @@ curl -sS -X POST "$U/api/v1/targets/local/enrollment" -H "Authorization: Bearer 
 
 ## Parts and status
 
-Nothing in this table ran on a BPF LSM kernel, with a Docker daemon, under systemd, on a real host or against a real
-upstream API; every launch reports `kernel_verified: false`. "Tested" means automated tests in the build sandbox. The
-[README](../README.md#status-and-verification) states the same in plain words and lists the first steps on a
-disposable BPF-LSM VM.
+The build checks use isolated containers, a real Community process and controlled host and provider fixtures.
+Live workload enforcement, systemd installation, the broker with a real upstream and the full BPF-LSM VM walkthrough
+remain unverified. Every launch reports `kernel_verified: false`. See the [verification steps](../README.md#status-and-verification).
 
 | Part | Where | Status | Tested with | Not exercised |
 | --- | --- | --- | --- | --- |
 | This contract | `docs/PROVISIONING.md` | written | the API cookbook matches the routes (OpenAPI test, audit catalog test) | |
 | Control plane: store, API, roles, job queue, audit | `internal/control`, `internal/access`, `internal/hostproto`, `cmd/community` | implemented (schema 11): targets (enrollment, key approval, retirement that waits for the host to delete its secrets, mount roots checked when a launch is planned and again when it is queued, the host's own mount roots and clock skew from its heartbeat), profiles and typed grants with a server-side dry run, automatic approval per reviewed profile version, launches (plans, approval by a different person including linked identities, cursor-paged lists, summary, events and logs as SSE), sealed secrets whose injection policy is sealed with the value, a broker network per launch from a per-target table, receipts, API tokens, rate limits keyed by the forwarded client behind trusted proxies | Go tests against the real store and HTTP server, with fake hosts on the real host protocol; every endpoint has negative tests (role, tenant, size, malformed) and an audited action; schema migrations from older versions | a production deployment |
-| Web UI | `web/src` | implemented: Overview, Targets (with the host's own mount roots and clock), Access profiles, Launch, Launches, Secrets, API tokens, Linked identities (read only) | node unit tests (`qa/*.node.mjs`); Playwright QA in Chromium against an owned mock whose every answer is checked against answers recorded from the real service (`web/qa/fixtures/api`) | a deployed service |
+| Web UI | `web/src` | Overview, Targets, Access profiles, Policies, Policy builder, Launches, Secrets, API tokens, Local users, Identity & SSO, evidence and audit | Node unit tests, fixture-based browser suites and [Community over HTTPS](DEVELOPMENT.md#browser-integration-test) with SQLite and a test issuer | live customer IdP and production workloads |
 | CLI | `cmd/agentgate`, `internal/cli`, `docs/CLI.md` | implemented, including `doctor` (this machine's and the host's clock, broker availability and why, mount roots), `up` with the broker settings and mount roots, `identity`, and a configuration that never follows `HOME` under `sudo` | a fake API built from the OpenAPI document; end to end against the real service in process (login, targets, key approval, grants, seal key, secret set with receipt, plans, launches, approval, logs, doctor, identity links); every documented command parses | `up` with real Docker, `sudo` and `agentgate-hostd` (a fake runner only) |
 | Host agent | `cmd/agentgate-hostd`, `internal/hostd` | implemented: enroll (prints the host key id and fingerprint), poll, verify and run jobs once, durable outbox, lifetime and lost-service grace, crash reconciliation, sealed secret store enforcing each secret's sealed policy, per-launch broker, secret deletion on retirement, the operator's own mount roots (`mount-roots`, refusing links, `..`, prefix confusion, mounts inside a root and private paths; stopping a launch whose root is removed), a launch's mounts and secrets bound to its signed spec, `status` with the broker and roots | Go tests with fakes, a Docker command recorder, real temporary directory trees and a substituted mount table; the Go and Python launcher-job and mount-roots drift tests | systemd, Docker, a real kernel, a real host's mount table |
 | Launch runtime | `poc/ssh-diagnostic` (`launch.py`, `launch_job.py`, `mounts.py`, `restart-target.sh`) | implemented on the guarded-target path; the taskboard bridge is mounted only when a launch asks; host folders checked again against the host's mount roots and the protected trees generated from `hostproto` | Python tests with fake hosts; `restart-target.sh` against a recording Docker stand-in | Docker, the BPF guard on a kernel |

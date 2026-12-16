@@ -4,6 +4,7 @@ package control
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -213,5 +214,48 @@ func TestIdentityLinkMigrationIsForwardOnlyAndIdempotent(t *testing.T) {
 	s.DB.QueryRow("SELECT count(*) FROM identity_links").Scan(&links)
 	if migrated != 3 || links != 0 {
 		t.Fatalf("migrations %d links %d", migrated, links)
+	}
+}
+
+// The browser uses the effective group mappings, including live changes.
+// Neither an API token nor a signed-out visitor can inspect this metadata.
+func TestIdentitySettings(t *testing.T) {
+	f := newProv(t)
+	admin := f.admin()
+	viewer := f.human("oidc:reader", "viewers")
+	f.a.Config.ClientSecret = "private-client-secret"
+	f.a.Config.ClientID = "private-client-id"
+	f.a.CurrentConfig = func() (AuthConfig, error) {
+		cfg := f.a.Config
+		cfg.GroupRoles = map[string][]string{"admins": {"admin"}, "viewers": {"viewer"}, "New team": {"launcher"}}
+		return cfg, nil
+	}
+	const path = "/api/v1/identity-settings"
+	get := func(op Operation, want int) map[string]any {
+		t.Helper()
+		req := must(http.NewRequest("GET", f.http.URL+path, nil))
+		req.AddCookie(&http.Cookie{Name: "__Host-enforcer-session", Value: "session-" + op.Actor.Subject})
+		resp := must(f.http.Client().Do(req))
+		defer resp.Body.Close()
+		var out map[string]any
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || resp.StatusCode != want {
+			t.Fatalf("identity-settings: %v, expected %d, got %d", err, want, resp.StatusCode)
+		}
+		return out
+	}
+	out := get(admin, 200)
+	if out["local"] != true || out["oidc"] != false || out["session_seconds"] != float64(3600) ||
+		out["callback_url"] != "https://community.example.test/auth/callback" ||
+		!strings.Contains(jsonText(out["group_roles"]), "New team") || strings.Contains(jsonText(out), "private-client") {
+		t.Fatalf("unexpected identity response fields")
+	}
+	if _, ok := get(viewer, 403)["group_roles"]; ok {
+		t.Fatal("viewer saw group mappings")
+	}
+	if resp, _ := f.apiRequest("GET", path, "", nil); resp.StatusCode != 401 {
+		t.Fatalf("anonymous %d", resp.StatusCode)
+	}
+	if resp, _ := f.apiRequest("GET", path, f.token(admin, "admin"), nil); resp.StatusCode != 403 {
+		t.Fatalf("token %d", resp.StatusCode)
 	}
 }

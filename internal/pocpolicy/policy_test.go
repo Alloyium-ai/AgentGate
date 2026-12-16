@@ -67,7 +67,7 @@ func TestEditChangesNextCompilation(t *testing.T) {
 		if v.Protocol == "udp" {
 			proto = netrules.UDP
 		}
-		if netrules.Evaluate(c.Policy, netrules.Endpoint{netip.MustParseAddr("1.1.1.1"), proto, uint16(v.Port)}, 2).Allowed {
+		if netrules.Evaluate(c.Policy, netrules.Endpoint{Address: netip.MustParseAddr("1.1.1.1"), Protocol: proto, Port: uint16(v.Port)}, 2).Allowed {
 			t.Fatal("removed allowance remains")
 		}
 	}

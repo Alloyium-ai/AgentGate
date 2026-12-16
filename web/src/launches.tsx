@@ -28,9 +28,9 @@ function remaining(expires?: string, now = Date.now()) {
 const LAUNCH_PAGE = 25;
 const NAME_FILTER = /^[a-z0-9-]{1,40}$/;
 
-export function Launches({ actor, epoch, navigate }: { actor: Actor; epoch: number; navigate: (p: string) => void }) {
+export function Launches({ actor, epoch, navigate, initialState }: { initialState?: string; actor: Actor; epoch: number; navigate: (p: string) => void }) {
   const p = permissions(actor);
-  const [state, setState] = useState("");
+  const [state, setState] = useState(initialState && [...LAUNCH_STATES,"active"].includes(initialState) ? initialState : "");
   const [target, setTarget] = useState("");
   const [name, setName] = useState("");
   const [mine, setMine] = useState(false);

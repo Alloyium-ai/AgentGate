@@ -252,7 +252,7 @@ func (f *FileTrust) Current(ctx context.Context, b lifecycle.Binding) (jobgrant.
 	if e != nil {
 		return out, e
 	}
-	target, e := policy.VerifyTarget(raw, key, policy.TargetBinding{b.NodeID, b.BootID, p.Challenge}, time.Now().Unix())
+	target, e := policy.VerifyTarget(raw, key, policy.TargetBinding{Node: b.NodeID, Boot: b.BootID, Challenge: p.Challenge}, time.Now().Unix())
 	if e != nil {
 		return out, e
 	}

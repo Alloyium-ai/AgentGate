@@ -18,7 +18,9 @@ export function LocalLogin() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message || 'Sign-in failed.');
-      location.replace('/');
+      // Reload to fetch a fresh session while keeping the requested view.
+      history.replaceState(null, "", "/" + (location.hash.startsWith("#/") ? location.hash : ""));
+      location.reload();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Sign-in failed.'); }
     finally { setBusy(false); }
   }

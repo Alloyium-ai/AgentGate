@@ -361,12 +361,12 @@ const UNITS = [
   { label: "hours", factor: 3600 },
 ];
 
-export function LaunchPage({ actor, from, navigate }: { actor: Actor; from?: string; navigate: (p: string) => void }) {
+export function LaunchPage({ actor, from, startProfile, navigate }: { actor: Actor; from?: string; startProfile?: { profile: string; version: number }; navigate: (p: string) => void }) {
   const p = permissions(actor);
   const targets = useResource<Items<Target>>("targets");
   const profiles = useResource<Items<Profile>>("profiles");
   const source = useResource<{ launch: Launch }>(from ? `launches/${encodeURIComponent(from)}` : null);
-  const [form, setForm] = useState<LaunchForm>(emptyForm);
+  const [form, setForm] = useState<LaunchForm>(() => startProfile ? { ...emptyForm(), access: { kind: "profile", ...startProfile } } : emptyForm());
   const [unit, setUnit] = useState(60);
   const [touched, setTouched] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -380,7 +380,8 @@ export function LaunchPage({ actor, from, navigate }: { actor: Actor; from?: str
   const [commandText, setCommandText] = useState("");
   const reviewRef = useRef<HTMLHeadingElement>(null);
   const profileName = form.access.kind === "profile" ? form.access.profile : "";
-  const versions = useResource<Items<ProfileVersion>>(profileName ? `profiles/${encodeURIComponent(profileName)}/versions` : null);
+  const versions = useResource<Items<ProfileVersion>>(profileName ? `profiles/${encodeURIComponent(profileName)}/versions` : null, 0,
+    (versions) => "profiles/" + (versions.items[0]?.profile_id || profileName));
   const load = (next: LaunchForm) => {
     setForm(next);
     setCommandText(next.command.join("\n"));
@@ -436,7 +437,9 @@ export function LaunchPage({ actor, from, navigate }: { actor: Actor; from?: str
       />
       <LiveRegion message={announce} />
       {(targets.loading || profiles.loading || source.loading) && <Loading />}
-      {Boolean(targets.error) && <ErrorBox error={targets.error} />}
+      {Boolean(targets.error || profiles.error || versions.error) && <ErrorBox error={targets.error || profiles.error || versions.error} />}
+      {profileName && version && <div className="policy-note"><span>Selected access profile <strong>{profileName} v{version.number}</strong></span><a href={`#/profiles/${profileName}/${version.number}`}>Review permissions</a></div>}
+      {targets.data && !activeTargets.length && <div className="policy-note">A launch needs an active target. <a href="#/targets">View targets</a></div>}
       {Boolean(source.error) && <ErrorBox error={source.error} />}
       <form
         className="launch-form"
@@ -648,7 +651,7 @@ export function LaunchPage({ actor, from, navigate }: { actor: Actor; from?: str
               </label>
               <label>
                 Version
-                <select value={form.access.version || ""} onChange={(e) => set("access", { kind: "profile", profile: profileName, version: Number(e.target.value) })}>
+                <select disabled={versions.loading || !profileName} value={form.access.version || ""} onChange={(e) => set("access", { kind: "profile", profile: profileName, version: Number(e.target.value) })}>
                   <option value="">Choose</option>
                   {versions.data?.items.map((v) => (
                     <option key={v.id} value={v.number}>

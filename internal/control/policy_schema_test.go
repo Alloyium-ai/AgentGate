@@ -59,7 +59,7 @@ func TestAdvancedPolicyValidationPreservesFieldsAndDoesNotPublish(t *testing.T) 
 	response, _ := loginFlow(t, fixture, "viewer")
 	response.Body.Close()
 	session := readSession(t, fixture)
-	document := policy.NewSelected(policy.Selected{true, "192.0.2.255", 8443})
+	document := policy.NewSelected(policy.Selected{WorkspaceWrite: true, TCPAddress: "192.0.2.255", TCPPort: 8443})
 	source, err := json.Marshal(document)
 	if err != nil {
 		t.Fatal(err)

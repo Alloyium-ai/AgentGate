@@ -353,10 +353,15 @@ export function parseSpec(text: string): { form?: LaunchForm; error?: string } {
     unknownKeys(raw, KEYS[""], "") ||
     unknownKeys(raw.agent ?? {}, KEYS.agent, "agent") ||
     unknownKeys(raw.access ?? {}, KEYS.access, "access") ||
+    (!Array.isArray(raw.mounts ?? []) && "mounts must be a list.") ||
+    (!Array.isArray(raw.secrets ?? []) && "secrets must be a list.") ||
     (raw.mounts ?? []).map((m: unknown, i: number) => unknownKeys(m, KEYS.mount, `mounts[${i}]`)).find(Boolean) ||
     (raw.secrets ?? []).map((s: any, i: number) => unknownKeys(s, KEYS.secret, `secrets[${i}]`) || unknownKeys(s?.expose ?? {}, KEYS.expose, `secrets[${i}].expose`)).find(Boolean);
   if (problem) return { error: problem };
   if (raw.version !== SPEC_VERSION) return { error: `version must be ${SPEC_VERSION}.` };
+  if (raw.mode !== undefined && !["oneshot", "session"].includes(raw.mode)) return { error: "mode must be oneshot or session." };
+  if (raw.approval !== undefined && !["auto", "required"].includes(raw.approval)) return { error: "approval must be auto or required." };
+  if (raw.access?.inline !== undefined && ("profile" in raw.access || "version" in raw.access)) return { error: "Choose a profile version or inline access." };
   const strings = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string");
   if (raw.agent?.command !== undefined && raw.agent.command !== null && !strings(raw.agent.command)) return { error: "agent.command is a list of strings." };
   const env = raw.agent?.env ?? {};

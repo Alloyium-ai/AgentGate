@@ -140,6 +140,15 @@ test("import is strict: unknown fields, duplicate keys and a secret value are re
   assert.equal(inline.access.kind, "inline");
 });
 
+test("an import rejects invalid lists and conflicting access without changing launch semantics", () => {
+  const doc = M.buildSpec(goodForm()).spec;
+  for (const patch of [{mounts:{}}, {secrets:42}, {mode:"wrong"}, {approval:"yes"}, {access:{...doc.access, inline:{}}}]) {
+    const result = M.parseSpec(JSON.stringify({...doc,...patch}));
+    assert.ok(result.error);
+    assert.equal(result.form, undefined);
+  }
+});
+
 test("CLI commands send the same document", () => {
   const { spec } = M.buildSpec(goodForm());
   const c = M.cliCommands(spec);

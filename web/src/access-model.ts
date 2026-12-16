@@ -152,8 +152,8 @@ export function riskCount(doc: PolicyDocument) {
 // ---- diff -------------------------------------------------------------------
 
 function listDiff(out: DiffRow[], area: string, field: string, a: string[] = [], b: string[] = []) {
-  for (const v of b) if (!a.includes(v)) out.push({ area, field, change: "added", after: v });
-  for (const v of a) if (!b.includes(v)) out.push({ area, field, change: "removed", before: v });
+  for (const v of b || []) if (!a?.includes(v)) out.push({ area, field, change: "added", after: v });
+  for (const v of a || []) if (!b?.includes(v)) out.push({ area, field, change: "removed", before: v });
 }
 function scalarDiff(out: DiffRow[], area: string, field: string, a: unknown, b: unknown) {
   const s = (v: unknown) => (v === undefined || v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));

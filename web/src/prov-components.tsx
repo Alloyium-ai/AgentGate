@@ -164,6 +164,7 @@ export function ConfirmDialog({
   danger = false,
   typeToConfirm,
   defaultReason = "",
+  disabled = false,
   onClose,
   onConfirm,
 }: {
@@ -173,6 +174,7 @@ export function ConfirmDialog({
   danger?: boolean;
   typeToConfirm?: string;
   defaultReason?: string;
+  disabled?: boolean;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void>;
 }) {
@@ -180,7 +182,7 @@ export function ConfirmDialog({
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const ready = reason.trim().length >= 3 && reason.length <= 512 && (!typeToConfirm || typed === typeToConfirm);
+  const ready = !disabled && reason.trim().length >= 3 && reason.length <= 512 && (!typeToConfirm || typed === typeToConfirm);
   return (
     <Modal title={title} onClose={onClose}>
       <form
@@ -285,6 +287,8 @@ export function AccessSummary({ doc, title = "What can this agent do?" }: { doc?
           <li key={i}>{s}</li>
         ))}
       </ul>
+      <details className="permission-breakdown">
+        <summary>All permissions ({list.length}) · {list.filter(r=>r.risk==="high").length} high risk</summary>
       <div className="table-wrap">
         <table>
           <caption className="sr-only">{title} — each permission, its value, what it means and its risk</caption>
@@ -316,6 +320,7 @@ export function AccessSummary({ doc, title = "What can this agent do?" }: { doc?
           </tbody>
         </table>
       </div>
+      </details>
       <button type="button" className="text-button" aria-expanded={json} onClick={() => setJSON(!json)}>
         {json ? "Hide policy JSON" : "Show policy JSON"}
       </button>

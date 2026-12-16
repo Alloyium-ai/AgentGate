@@ -4,6 +4,11 @@ build/community: FORCE
 	mkdir -p build
 	CGO_ENABLED=0 go build -trimpath -o $@ ./cmd/community
 
+# Loopback-only provider for web/qa/community.mjs, outside the release set.
+build/browser-issuer: FORCE
+	mkdir -p build
+	CGO_ENABLED=0 go build -trimpath -o $@ ./internal/control/oidctest/cmd/browser-issuer
+
 # The AgentGate release set: the CLI, the host agent, the credential broker
 # and the control service, with SHA256SUMS for deploy/install.sh. Static
 # binaries; go build decides whether anything is stale.

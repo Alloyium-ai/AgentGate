@@ -14,7 +14,7 @@
 #
 # Usage:
 #   verify-kernel.sh --instance NAME [--report FILE] [--keep]
-#   verify-kernel.sh --self-check            # argument and environment checks only
+#   verify-kernel.sh --instance NAME --self-check  # argument and environment checks only
 # Environment hooks (for the tests; empty on a real VM):
 #   AGENTGATE_VERIFY_ROOT   instance root override (default /var/lib/agentgate-poc-NAME)
 #   AGENTGATE_VERIFY_MARKER disposable-VM marker path (default /etc/alloyium-disposable-vm)
