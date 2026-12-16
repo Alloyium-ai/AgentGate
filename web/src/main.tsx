@@ -24,8 +24,8 @@ import { ProvisioningOverview } from "./prov-overview";
 import { pacedReload, parseChange, publishChange } from "./prov-api";
 import "./provisioning.css";
 import "./workspace.css";
-import { Assistant } from "./assistant";
 import "./assistant.css";
+const Assistant = React.lazy(() => import("./assistant").then(({ Assistant }) => ({ default: Assistant })));
 function App() {
   const [session, setSession] = useState<Session | null>();
   const [error, setError] = useState<unknown>();
@@ -419,9 +419,11 @@ function App() {
             </div>
           )}
           {Boolean(error) && <ErrorBox error={error} />} {content}
-          <Assistant key={JSON.stringify([session.actor.subject,session.actor.roles,session.expires])}
-            session={session} page={section==="assistant"} popup={ask} close={() => setAsk(false)}
-            focus={path.split("?")[0]} navigate={navigate} refresh={refresh} />
+          <React.Suspense fallback={section === "assistant" ? <Loading /> : null}>
+            <Assistant key={JSON.stringify([session.actor.subject,session.actor.roles,session.expires])}
+              session={session} page={section==="assistant"} popup={ask} close={() => setAsk(false)}
+              focus={path.split("?")[0]} navigate={navigate} refresh={refresh} />
+          </React.Suspense>
         </main>
       </div>
     </div>

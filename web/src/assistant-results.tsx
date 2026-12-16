@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dan Metcalf
 import React from "react";
 import { ArrowUpRight, Download } from "lucide-react";
+import { DemoCard, DemoData } from "./assistant-demo";
 import { Reply } from "./assistant-actions";
 import { PlanView } from "./launch-form";
 import { downloadPolicy } from "./profiles";
@@ -106,18 +107,29 @@ function Items({ items, tool }: { items: any[]; tool: string }) {
   );
 }
 
-export function AssistantResult({ reply, navigate }: { reply: Reply; navigate: (path: string) => void }) {
+export function AssistantResult({
+  reply,
+  navigate,
+  send,
+  busy,
+}: {
+  reply: Reply;
+  navigate: (path: string) => void;
+  send: (message: string) => void;
+  busy: boolean;
+}) {
   const { request, link, tool, kind, result: data } = reply;
   const evaluation = data?.evaluation;
   const attempt = data?.attempt;
   const doc = data?.document?.version?.startsWith?.("agentgate.") ? data.document : undefined;
   const plan = data?.plan || data?.launch?.plan;
   const route = link?.split("/")[0];
-  const small = !!(data?.changes || data?.items || evaluation || doc || plan);
+  const small = !!(data?.demo || data?.changes || data?.items || evaluation || doc || plan);
   const detail = kind === "secure" || kind === "review";
   return (
     <>
       {reply.message && <p className="ai-message">{reply.message}</p>}
+      {data?.demo && <DemoCard data={data as DemoData} busy={busy} send={send} />}
       {attempt && (
         <code className="ai-attempt">
           {[attempt.operation, attempt.protocol?.toUpperCase(), attempt.target, attempt.port]
@@ -131,8 +143,8 @@ export function AssistantResult({ reply, navigate }: { reply: Reply; navigate: (
           {evaluation.preview && <Decision label="Dry run" value={evaluation.preview} />}
         </div>
       )}
-      {Array.isArray(data?.items) && <Items items={data.items} tool={tool} />}
-      {data?.changes && <DiffTable rows={data.changes} />}
+      {!data?.demo && Array.isArray(data?.items) && <Items items={data.items} tool={tool} />}
+      {!data?.demo && data?.changes && <DiffTable rows={data.changes} />}
       {data?.messages?.length > 0 && !data?.changes?.length && (
         <ServerMessages title="Policy engine" items={data?.messages} />
       )}

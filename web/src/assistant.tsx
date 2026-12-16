@@ -15,7 +15,6 @@ import {
   LockKeyhole,
   MessageSquarePlus,
   Rocket,
-  Server,
   ShieldCheck,
   Sparkles,
   X,
@@ -263,7 +262,7 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
     }
   }
   if (!active) return null;
-  const examples = [
+  const examples: { icon: typeof Rocket; label: string; text: string; prompt?: string }[] = [
     {
       icon: FlaskConical,
       label: "Test access",
@@ -284,13 +283,12 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
             : `/grant ${name} deny-web http`,
         }
       : { icon: ShieldCheck, label: "Review profiles", text: ai ? "Show my access profiles" : "/profiles" },
-    allowed("launch")
-      ? { icon: Rocket, label: "Plan a deployment", text: ai ? "Which workloads can I deploy?" : "/workloads" }
-      : {
-          icon: Server,
-          label: "Inspect targets",
-          text: ai ? "Which execution targets are available?" : "/targets",
-        },
+    {
+      icon: Rocket,
+      label: "Run a demo agent",
+      text: "Draft release notes from sample changes",
+      prompt: "Run a demo agent",
+    },
     { icon: History, label: "Review activity", text: ai ? "Show the five most recent audit events" : "/audit" },
   ];
   const pendingLabel =
@@ -391,8 +389,8 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
                   : "Use a local command below. Natural language requires a configured model gateway."}
             </p>
             <div className="ai-examples">
-              {examples.map(({ icon: Icon, label, text }) => (
-                <button key={label} disabled={!config.data} onClick={() => send(text)}>
+              {examples.map(({ icon: Icon, label, text, prompt }) => (
+                <button key={label} disabled={!config.data} onClick={() => send(prompt || text)}>
                   <Icon size={19} />
                   <span>
                     <strong>{label}</strong>
@@ -430,7 +428,9 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
                     ) : !reply ? (
                       <span className="ai-wait">
                         <LoaderCircle size={16} />
-                        Checking your request…
+                        {/^(?:\/demo|run (?:a )?demo)|\bdemo\b/i.test(prompt)
+                          ? "Checking the policy and drafting sample release notes…"
+                          : "Checking your request…"}
                       </span>
                     ) : (
                       <>
@@ -439,20 +439,22 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
                             ? status === "applied"
                               ? "Completed"
                               : "Closed preview"
-                            : reply.kind === "answer" && reply.engine === "model"
-                              ? "AI guidance"
-                              : reply.kind === "review"
-                                ? "Review required"
-                                : reply.kind === "secure"
-                                  ? "Protected action"
-                                  : reply.kind === "result"
-                                    ? "Workspace result"
-                                    : reply.kind === "blocked"
-                                      ? "Permission check"
-                                      : "AgentGate"}
+                            : reply.tool === "demo"
+                              ? "In-app demo"
+                              : reply.kind === "answer" && reply.engine === "model"
+                                ? "AI guidance"
+                                : reply.kind === "review"
+                                  ? "Review required"
+                                  : reply.kind === "secure"
+                                    ? "Protected action"
+                                    : reply.kind === "result"
+                                      ? "Workspace result"
+                                      : reply.kind === "blocked"
+                                        ? "Permission check"
+                                        : "AgentGate"}
                         </div>
                         <h2>{reply.title}</h2>
-                        <AssistantResult reply={reply} navigate={navigate} />
+                        <AssistantResult reply={reply} navigate={navigate} send={send} busy={!!busy} />
                         {status && (
                           <div className={"ai-status " + status}>
                             {status === "applied" ? <Check size={16} /> : <X size={15} />}

@@ -313,6 +313,9 @@ try {
   await field("Message AgentGate").fill("/deploy demo build-agent");
   await page.keyboard.press("Enter");
   await page.getByText("Launcher access required").waitFor();
+  await button("Run demo").click();
+  await page.getByText("Release notes ready").waitFor();
+  await page.getByText(/AI-generated/).waitFor();
   assert.equal(await button("Apply change").count(), 0);
   await button("Sign out").click();
   await login.waitFor();

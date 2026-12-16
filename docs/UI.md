@@ -6,6 +6,8 @@ The React app in `web/` and the [CLI](CLI.md) use the [provisioning API](PROVISI
 
 ## Ask AgentGate
 
+Open **Assistant** and type `demo` to turn three sample changes into release notes. Expand the policy checks to see what was allowed or denied, then download the text file. This [in-app demo](ASSISTANT.md#run-a-demo-agent) works before you enroll a host.
+
 Press **Ctrl .** or **⌘ .** anywhere in the workspace. Try “Can build-agent read /etc/shadow?” or “Block HTTP on build-agent and compare access to 1.1.1.1 on TCP port 80.” Inspect the saved and proposed decisions. Type `apply` to confirm or `cancel` to discard. The [assistant guide](ASSISTANT.md) covers model setup, local commands, deployment templates and delegated API clients.
 
 ## Choose the right policy

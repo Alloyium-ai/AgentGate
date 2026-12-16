@@ -2,6 +2,16 @@
 
 Open **Assistant** at `/#/assistant` or press **Ctrl .** (Mac **⌘ .**) to ask from the current page. Closing the panel preserves the underlying form. Enter sends, Shift Enter inserts a line break and ↑ recalls the last message when the composer is empty.
 
+## Run a demo agent
+
+Type **`demo`** or choose **Run a demo agent**. The release notes agent turns three sample changes into a downloadable `release-notes.txt`. Expand each check to see the simulated action, decision, reason and matched rule. The two workspace checks must both allow access before the agent can draft the file. The protected-file and HTTPS checks show what else the profile would permit.
+
+An access profile such as `build-agent` defines the rules. A workload defines what runs. If you say “launch an agent”, AgentGate shows a sample workload, the available deployment templates and any missing host or launcher access. Reply with a profile name, then “you choose” to run the sample. To select a specific version directly, type `/demo build-agent 1`.
+
+Anyone with profile read access can try this in memory. The demo uses the policy evaluator and sample paths. It never opens those paths, probes the network, submits a launch or changes a profile. If no profile is selected, it prefers `build-agent`, then a sole saved profile, then the built-in example.
+
+The `demo` shortcut sends only the fixed sample changes and writing instructions to the configured model. If generation is unavailable, the card labels the locally formatted sample. The audit event `profile.demo.evaluated` records the outcome and policy digest without the prompt or generated text. API clients can check `result.state` for `completed` or `blocked` and `result.source` for `model` or `local`. The top-level `engine` describes how the request was routed.
+
 ## Try a task
 
 | Say | What to expect |
@@ -73,7 +83,7 @@ An explicitly named profile resolves to its latest version unless a version is s
 
 `/help`, `/profiles`, `/profile NAME`, `/versions NAME`, `/targets`, `/workloads`, `/launches`, `/audit`, `/test NAME read /etc/shadow`, `/test NAME tcp 1.1.1.1 443`, `/grant NAME deny-web http` and `/deploy WORKLOAD PROFILE [TARGET]` run without inference. This works even during gateway downtime.
 
-Natural-language turns send the current message, up to six preceding natural-language prompts, page or resource context, roles, allowed action descriptions, profile names and version numbers, target names and states, preset names and template names to the configured gateway. The browser keeps the last 24 turns in memory. New chat, sign-out and reload clear the conversation. AgentGate does not persist a chat transcript. Gateway retention is governed by the gateway operator. Common credential patterns are rejected as a precaution. Avoid entering sensitive material. The model never receives session cookies, AgentGate bearer credentials, tool responses, audit rows, launch logs or stored specifications automatically. Standard evaluation, planning, denial and mutation audit records still apply.
+For messages that need model routing, AgentGate sends the current message, up to six preceding natural-language prompts, page or resource context, roles, allowed action descriptions, profile names and version numbers, target names and states, preset names and template names to the configured gateway. The browser keeps the last 24 turns in memory. New chat, sign-out and reload clear the conversation. AgentGate does not persist a chat transcript. Gateway retention is governed by the gateway operator. Common credential patterns are rejected as a precaution. Avoid entering sensitive material. The model never receives session cookies, AgentGate bearer credentials, tool responses, audit rows, launch logs or stored specifications automatically. Standard evaluation, planning, denial and mutation audit records still apply.
 
 ## Other agents
 

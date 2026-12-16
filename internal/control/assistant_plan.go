@@ -74,7 +74,7 @@ func (s *Server) assistantPlan(w http.ResponseWriter, r *http.Request, c call, i
 		id, _, _ = strings.Cut(id, "/")
 		switch area {
 		case "profiles":
-			if i.Profile == "" && i.Tool != "create_profile" && t.area == "profiles" {
+			if i.Profile == "" && !slices.Contains([]string{"create_profile", "demo", "launch_options"}, i.Tool) && t.area == "profiles" {
 				i.Profile = id
 			}
 		case "targets":
@@ -107,6 +107,10 @@ func (s *Server) assistantPlan(w http.ResponseWriter, r *http.Request, c call, i
 		return assistantReview(title, link, method, path, body, nil), nil
 	}
 	switch i.Tool {
+	case "demo":
+		return s.runDemo(r, c, in, i)
+	case "launch_options":
+		return s.demoOffer(c, in, i, assistantReply{})
 	case "ask":
 		return assistantAsk(i.Text, "")
 	case "answer":
@@ -158,11 +162,7 @@ func (s *Server) assistantPlan(w http.ResponseWriter, r *http.Request, c call, i
 	case "launch":
 		return s.assistantLaunch(op, in, i)
 	case "workloads":
-		inv, e := s.assistantContext(c)
-		if e != nil {
-			return assistantReply{}, e
-		}
-		return assistantResult("Deployment templates", "launches", map[string]any{"items": inv["workloads"]}), nil
+		return s.demoOffer(c, in, i, assistantResult("Deployment templates", "launches", nil))
 	case "launches":
 		return read("launches", "Launches", "launches")
 	case "summary":

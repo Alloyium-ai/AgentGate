@@ -4862,6 +4862,21 @@
       "path": "web/src/assistant.tsx",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/assistant_demo_test.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/assistant_demo.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/assistant-demo.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

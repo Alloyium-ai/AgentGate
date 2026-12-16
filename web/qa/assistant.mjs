@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dan Metcalf
 import assert from "node:assert/strict";
 import http from "node:http";
+import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 
 // Stub only the language model. The browser uses the production UI and
@@ -17,27 +18,37 @@ export async function assistantFixture() {
     const chat = JSON.parse(text);
     const { message } = JSON.parse(chat.messages[1].content);
     const profile = "build-agent";
-    const intent = message.includes("Block HTTP")
+    const intent = message.includes("Added CSV export")
       ? {
-          tool: "edit_profile",
-          profile,
-          edits: [{ action: "deny-web", values: ["http"] }],
-          attempt: { operation: "connect", target: "1.1.1.1", protocol: "tcp", port: 80 },
+          tool: "answer",
+          text: "- Export filtered reports as CSV.\n- Open empty projects without a crash.\n- Load dashboards twice as fast.",
         }
-      : message.includes("copy")
-        ? { tool: "create_profile", name: "copy-build", profile, edits: [{ action: "deny-web", values: ["http"] }] }
-        : message.includes("token")
-          ? { tool: "issue_token", name: "build-reviewer", values: ["viewer"] }
-          : message.includes("contract")
-            ? {
-                tool: "build_policy",
-                name: "Builder review",
-                text: "baseline-1",
-                edits: [{ action: "read", values: ["/work/input"] }],
-              }
-            : message.includes("deploy")
-              ? { tool: "launch", workload: "xyz", profile }
-              : { tool: "evaluate", profile, attempt: { operation: "read", target: "/etc/shadow" } };
+      : message.includes("Block HTTP")
+        ? {
+            tool: "edit_profile",
+            profile,
+            edits: [{ action: "deny-web", values: ["http"] }],
+            attempt: { operation: "connect", target: "1.1.1.1", protocol: "tcp", port: 80 },
+          }
+        : message.includes("copy")
+          ? {
+              tool: "create_profile",
+              name: "copy-build",
+              profile,
+              edits: [{ action: "deny-web", values: ["http"] }],
+            }
+          : message.includes("token")
+            ? { tool: "issue_token", name: "build-reviewer", values: ["viewer"] }
+            : message.includes("contract")
+              ? {
+                  tool: "build_policy",
+                  name: "Builder review",
+                  text: "baseline-1",
+                  edits: [{ action: "read", values: ["/work/input"] }],
+                }
+              : message.includes("deploy")
+                ? { tool: "launch", workload: "xyz", profile }
+                : { tool: "evaluate", profile, attempt: { operation: "read", target: "/etc/shadow" } };
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(intent) }, finish_reason: "stop" }] }));
   });
@@ -66,6 +77,40 @@ export async function testAssistant(page, shot) {
   await button("New chat").click();
   await page.locator(".ai-mode").filter({ hasText: "AI connected" }).waitFor();
   await shot("assistant");
+  await enter("i want to launch agent");
+  await last.getByRole("button", { name: "Run demo" }).waitFor();
+  await last.getByText(/Host deployments need an active target/).waitFor();
+  await shot("launch-options");
+  await enter("build-agent");
+  await last.getByText("build-agent v1 selected").waitFor();
+  await enter("just pick something, its a demo");
+  await last.getByText("Release notes ready").waitFor();
+  await last.locator(".demo-output").filter({ hasText: "Export filtered reports as CSV" }).waitFor();
+  await last.getByText(/AI-generated/).waitFor();
+  assert.deepEqual(await last.locator(".demo-check summary strong").allTextContents(), [
+    "Allowed",
+    "Allowed",
+    "Denied",
+    "Allowed",
+  ]);
+  assert.equal(await last.getByRole("button", { name: "Submit launch" }).count(), 0);
+  await shot("release-notes-demo");
+  const download = page.waitForEvent("download");
+  await last.getByRole("button", { name: "Download", exact: true }).click();
+  const file = await download;
+  assert.equal(file.suggestedFilename(), "release-notes.txt");
+  assert.match(await readFile(await file.path(), "utf8"), /Load dashboards twice as fast/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot("release-notes-demo-mobile");
+  assert(
+    await page.locator(".ai-scroll").evaluate((el) => el.scrollWidth <= el.clientWidth),
+    "Demo overflow on mobile",
+  );
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await button("New chat").click();
+  await page.getByRole("button", { name: /Run a demo agent/ }).click();
+  await last.getByText("Release notes ready").waitFor();
+  await button("New chat").click();
   await enter("password=example-only");
   await page.getByText(/removed without sending/).waitFor();
   assert.equal(await page.locator(".ai-turn").count(), 0);
