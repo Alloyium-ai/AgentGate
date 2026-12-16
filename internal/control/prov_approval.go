@@ -84,7 +84,7 @@ func policyRiskNotes(doc pocpolicy.Document, reviewed *pocpolicy.Document, broke
 		out = append(out, "DNS resolvers other than the default "+strings.Join(defaultResolvers, ", ")+": "+joinOr(doc.DNS.Resolvers))
 	}
 	if !broker && doc.Taskboard != (pocpolicy.Taskboard{}) && doc.Taskboard != defaultTaskboard {
-		out = append(out, "a taskboard endpoint other than the default: "+doc.Taskboard.Protocol+" "+doc.Taskboard.Address+":"+itoa(doc.Taskboard.Port))
+		out = append(out, "a taskboard endpoint other than the default: "+doc.Taskboard.Protocol+" "+doc.Taskboard.Address+":"+itoa(doc.Taskboard.Port)+" for task "+itoa(doc.Taskboard.TaskID))
 	}
 	if fs := doc.Filesystem; fs != nil {
 		if !broker && doc.Taskboard != (pocpolicy.Taskboard{}) && (slices.Contains(fs.ReadOnly, taskboardBridge) || slices.Contains(fs.Execute, taskboardBridge)) {

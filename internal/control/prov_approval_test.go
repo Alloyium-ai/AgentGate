@@ -71,6 +71,22 @@ func TestEditorWideningAnAutoApprovedProfileNeedsApproval(t *testing.T) {
 	must(f.s.DecideLaunch(f.approver(), l.ID, true, DecisionInput{Reason: "Reviewed the widened version"}))
 }
 
+func TestTaskboardGrantNeedsFreshApproval(t *testing.T) {
+	f := newProv(t)
+	f.enrolledTarget()
+	f.profile("dev", false)
+	must(f.s.ApplyGrants(f.editor(), "dev", "1", GrantInput{
+		Edits:  []access.Edit{{Action: access.ActionTaskboard, Values: []string{"172.17.0.1", "18080", "2"}}},
+		Reason: "Match the target bridge",
+	}))
+	m := specMap("dev")
+	m["access"] = map[string]any{"profile": "dev", "version": 2}
+	l, plan := f.launch(f.launcher(), m)
+	if l.State != StateApprovalPending || !hasReason(plan, "172.17.0.1:18080 for task 2") {
+		t.Fatalf("expected approval naming the new endpoint: %s %v", l.State, plan.ApprovalReasons)
+	}
+}
+
 func TestOnlyTheAdministratorApprovedDigestLaunchesAlone(t *testing.T) {
 	f := newProv(t)
 	f.enrolledTarget()

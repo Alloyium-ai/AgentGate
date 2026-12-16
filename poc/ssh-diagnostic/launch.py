@@ -357,6 +357,10 @@ class Host:
         return info
 
     def resolve_image(self, reference):
+        if not launch_job.IMAGE_ID.fullmatch(reference):
+            reference = launch_job.repository_digest(reference)
+            if not reference:
+                raise LaunchError('agent image requires an immutable reference')
         done = self.run(['/usr/bin/docker', 'image', 'inspect', reference], capture_output=True, timeout=10,
                         env={'PATH': '/usr/bin:/bin'})
         if done.returncode != 0:
@@ -903,7 +907,8 @@ def stage_profile(root, host, profile_id, version, raw):
 
 def pull_image(host, reference):
     """Pull one digest-pinned image; a tag is never pulled."""
-    if not launch_job.IMAGE_REFERENCE.fullmatch(reference):
+    reference = launch_job.repository_digest(reference)
+    if not reference:
         raise JobError('only NAME@sha256:DIGEST images are pulled')
     done = host.run(['/usr/bin/docker', 'pull', '--quiet', reference], capture_output=True, timeout=1800,
                     env={'PATH': '/usr/bin:/bin'})

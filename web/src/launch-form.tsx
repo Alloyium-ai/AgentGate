@@ -542,7 +542,7 @@ export function LaunchPage({ actor, from, startProfile, navigate }: { actor: Act
           <h2>2. The agent</h2>
           <label>
             Image (immutable digest)
-            <input value={form.image} onChange={(e) => set("image", e.target.value.trim())} placeholder="agentgate-coding@sha256:…" spellCheck={false} />
+            <input value={form.image} onChange={(e) => set("image", e.target.value.trim())} placeholder="registry.example:5000/team/agent@sha256:…" spellCheck={false} />
           </label>
           <Issues issues={issues} field="image" />
           <label>
@@ -565,7 +565,7 @@ export function LaunchPage({ actor, from, startProfile, navigate }: { actor: Act
               placeholder={"claude\n--print\nfix the failing tests"}
             />
           </label>
-          <p className="form-note">Each line is one argument, passed as-is; blank lines are ignored. Leave empty for a session that uses the image's default.</p>
+          <p className="form-note">Start with the program name or absolute path. Both launch modes need a command. Put each argument on its own line. Blank lines are ignored.</p>
           <Issues issues={issues} field="command" />
           <label>
             Working directory (optional)

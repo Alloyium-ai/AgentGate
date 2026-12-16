@@ -441,6 +441,11 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
   const [result, setResult] = useState<GrantResult>();
   const [error, setError] = useState<unknown>();
   const [dns, setDNS] = useState("");
+  const savedBoard = [doc.taskboard.address, String(doc.taskboard.port), String(doc.taskboard.task_id)];
+  const [board, setBoard] = useState(savedBoard);
+  const boardEdit = { action: "taskboard", values: board };
+  const boardIssue = editIssue(boardEdit);
+  const boardStaged = staged.some(edit => edit.action === "taskboard");
   const [mountName, setMountName] = useState("");
   const [mountMode, setMountMode] = useState("read-only");
   const [signal, setSignal] = useState("");
@@ -551,9 +556,30 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
             {dns && editIssue({ action: "dns", values: dns.split(/[\s,]+/).filter(Boolean) }) && <small className="field-issue">{editIssue({ action: "dns", values: dns.split(/[\s,]+/).filter(Boolean) })}</small>}
           </div>
         </div>
-        <p className="form-note">
-          Default {doc.default}, IPv6 {doc.ipv6}, task board {doc.taskboard.address}:{doc.taskboard.port}. These are fixed by the policy format.
-        </p>
+        <div className="grant-list">
+          <div className="grant-list-head">
+            <h4>Task board</h4>
+            <RiskBadge risk="high" />
+          </div>
+          <p className="form-note">Allow one private TCP endpoint. All three fields must match the isolated bridge on the target. Keep its token on the target. Launches with secrets use the broker instead.</p>
+          <div className="inline-add">
+            {["Private IPv4 address", "TCP port", "Task ID"].map((label, index) => (
+              <label key={label}>
+                {label}
+                <input value={board[index]} readOnly={boardStaged} spellCheck={false}
+                  inputMode={index === 0 ? "decimal" : "numeric"} maxLength={[15, 5, 16][index]}
+                  onChange={e => setBoard(board.map((value, i) => i === index ? e.target.value : value))} />
+              </label>
+            ))}
+            <button type="button" className="secondary" onClick={() => stage(boardEdit)}
+              disabled={boardStaged || Boolean(boardIssue) || board.every((value, i) => value === savedBoard[i])}>
+              {boardStaged ? "Task board staged" : "Stage task board"}
+            </button>
+          </div>
+          {boardIssue && <small className="field-issue" role="alert">{boardIssue}</small>}
+          {boardStaged && <p className="form-note">Remove this edit from the staged changes to enter a different task board.</p>}
+        </div>
+        <p className="form-note">All other connections and all IPv6 traffic are denied.</p>
       </div>
       <div hidden={area!=="Files"}>
         {fs ? (
@@ -685,7 +711,11 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
                 <span>{d.text}</span>
                 <RiskBadge risk={d.risk} />
                 <code className="verbatim">{JSON.stringify(e)}</code>
-                <button type="button" className="icon-button" aria-label={`Unstage change ${i + 1}`} onClick={() => {invalidate();setStaged(staged.filter((_, n) => n !== i));}}>
+                <button type="button" className="icon-button" aria-label={`Unstage change ${i + 1}`} onClick={() => {
+                  invalidate();
+                  if (e.action === "taskboard") setBoard(savedBoard);
+                  setStaged(staged.filter((_, n) => n !== i));
+                }}>
                   <Trash2 size={15} />
                 </button>
               </li>
@@ -702,7 +732,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
       ))}
       <label>
         Reason
-        <textarea value={reason} onChange={(e) => {invalidate();setReason(e.target.value);}} minLength={3} maxLength={512} placeholder="Why this access is needed" />
+        <textarea aria-label="Reason" value={reason} onChange={(e) => {invalidate();setReason(e.target.value);}} minLength={3} maxLength={512} placeholder="Why this access is needed" />
       </label>
       <div className="version-actions">
         <button

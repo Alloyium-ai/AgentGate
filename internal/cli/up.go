@@ -77,7 +77,7 @@ func (b brokerFlags) check() error {
 				return usageError("%s configures the credential broker; it needs --broker-image NAME@sha256:<digest>", f.name)
 			}
 		}
-	} else if !hostproto.ImagePattern.MatchString(b.image) {
+	} else if !hostproto.ValidImageReference(b.image) {
 		return usageError("--broker-image must be a digest-pinned image reference (name@sha256:<64 hex>)")
 	}
 	if b.uid < 0 || b.uid > 1<<31-2 || b.gid < 0 || b.gid > 1<<31-2 {

@@ -79,7 +79,7 @@ def effective_policy(root, data):
     url = urlsplit(data['taskboard_url'])
     if (board['address'] != url.hostname or board['port'] != url.port or
             board['task_id'] != data['task_id']):
-        raise ValueError('policy taskboard differs from the isolated bridge; configure a new instance')
+        raise ValueError('policy taskboard differs from the isolated bridge. Match the private IP, TCP port and task ID to the target in Access profiles > Change access > Network or configure a new instance')
     return info
 
 

@@ -10,7 +10,9 @@ The launcher removes the target and releases guard pins only after the domain is
 One request runs at a time. TTY, agent forwarding, and port forwarding stay disabled for the POC key.
 
 This is an **experimental network guard and container POC**.
-Normal product admission remains closed. There is no syscall filter, and an SSH command runs without an approval step (a launch through the control plane needs a second person's approval whenever its plan says so); filesystem and process controls are opt-in and unverified on a kernel (see Host controls below).
+Normal product admission remains closed. There is no syscall filter. The SSH command path has no approval step.
+Control-plane launches require a second person when the plan calls for approval. Opt-in filesystem and process
+controls have [limited guest coverage](../../docs/QUALIFICATION.md#disposable-guest-results).
 The trusted bridge makes an authenticated live `GET /api/tasks/ID` for one task.
 The target receives a Unix socket and four task fields. It receives no upstream bearer token.
 The bridge exposes `/task` and `/auth-probe`; other paths and methods return 403.
@@ -22,13 +24,18 @@ To change what the agent may reach, use [Granting access](#granting-access) or [
 ## Quickstart: provision, grant, launch (control plane)
 
 One end-to-end walkthrough of the control plane (service, UI, `agentgate` CLI, `agentgate-hostd`) on one disposable
-BPF-LSM VM that is both the service host and the first target. **The complete VM walkthrough remains unverified.** The browser tests exercise Community, signed SQLite state and a loopback identity provider. Launch tests use host and workload stand-ins. This walkthrough still requires a real host, broker and BPF-LSM kernel. Every launch reports `kernel_verified: false`.
+BPF-LSM VM that is both the service host and the first target. The [guest tests](../../docs/QUALIFICATION.md#disposable-guest-results)
+cover a guarded launch, SSH commands and an approved host daemon launch using a minimal control image. The complete walkthrough with a live broker and upstream remains unverified.
+Every launch reports `kernel_verified: false`.
 
 Before you start, prepare the VM exactly as in [Prerequisites](#prerequisites),
 [Build the portable artifacts](#build-the-portable-artifacts) and [Configure the VM](#configure-the-vm) (instance
 `demo`): the docker-host runtime runs every launch through `/var/lib/agentgate-poc-demo`. Run the rest from the
 repository root as a user in the `docker` group, with `sudo` where shown. Replace `registry.example` with a registry
-you push to (local images get no `name@sha256:` reference otherwise), and keep the same `revision` as the artifacts.
+you push to and keep the same `revision` as the artifacts. Verify `docker compose version` works first.
+On Ubuntu the distribution package for this plugin is `docker-compose-v2`. The host install replaces
+the local mount roots list. Include a separate `--mount-root` for each directory you still need, including
+`/srv/agentgate-verify` if you run the guest verifier.
 
 ```sh
 # 1. Build and install the binaries (verified against build/SHA256SUMS).
@@ -71,6 +78,10 @@ agentgate grant python-dev web deny quic --dry-run
 agentgate grant python-dev web deny quic --reason "No HTTP/3"
 agentgate profile show python-dev
 
+# Check the task board against the demo instance before launching without secrets.
+# The preset uses 10.10.10.10:8080, task 1. If different, substitute the target's actual values.
+# agentgate grant python-dev taskboard 172.17.0.1 18080 2 --reason "Match the demo bridge"
+
 # 7. A second human approves launches: in the UI, Local users, add bob with the approver role. Then:
 agentgate login https://localhost:9443 --ca-file "$CA" --username bob --role approver --save-as bob
 agentgate context use default
@@ -86,7 +97,7 @@ agentgate target mount-roots local --root /srv/repos --reason "Launches may moun
 agentgate target status local           # the service's roots and the host's own (/srv/repos from step 4) agree
 ID=$(agentgate launch -q --name tests --profile python-dev --image "$IMAGE" --mode oneshot --lifetime 10m \
   --mount /srv/repos/app:repo:ro --workdir /var/lib/agentgate/mounts/repo -- python3 -c 'print(6+6)')
-agentgate --context bob approve "$ID" --reason "Reviewed the plan"
+agentgate --context bob approve "$ID" --reason "Reviewed the plan"  # use --yes after review without a TTY
 agentgate logs "$ID" -f                        # prints 12, then ends with the launch
 
 # 10. A long-running agent with the secret and the read-only repository.
@@ -247,8 +258,8 @@ Paths are absolute and canonical; `..`, `.`, `//`, and `/` are refused. A path i
 A version one policy (`agentgate.network-poc.v1`) controls only the network. File, folder, signal, and preset grants need version two
 (`agentgate.poc.v2`). The first such grant refuses with exit 6 unless you pass `--upgrade-to-v2` or confirm at an interactive prompt.
 The upgrade keeps every network field unchanged and adds the conservative `filesystem` and `process` sections of
-[policy.full.example.json](policy.full.example.json). Version two attaches the BPF LSM filesystem and process components, which are
-**not yet exercised on a BPF LSM kernel** (see [Host controls](#host-controls-filesystem-executables-and-processes-experimental)).
+[policy.full.example.json](policy.full.example.json). Version two attaches the experimental BPF LSM filesystem and process components.
+See [Host controls](#host-controls-filesystem-executables-and-processes-experimental) for coverage and limits.
 Network grants on a version one policy keep it version one, exactly as before.
 
 ### Presets
@@ -470,12 +481,11 @@ without running the command. The receipt gains a `host` block: per-operation cou
 2000 denials with their paths, and loss counters. Any lost or malformed event marks the receipt incomplete. The gateway also refuses to run
 unless all 23 host links are pinned, and it stops the command if one disappears.
 
-**Verification status.** The Go planning, the shell join logic, and the evidence accounting have unit tests. The BPF objects compile
-cleanly, and their kernel-named structs and fields match a current kernel's BTF. **No BPF LSM kernel was available when this was
-written, so the verifier, the hooks, and the end-to-end behavior are not yet exercised.** Expect first-boot fixes. The kernel read of
-the six network hooks (`fsrules.ObserveCgroupNetworkGuard`) has run against real cgroup links on a 6.18 kernel; no LSM program has.
-The `grant` engine, presets, mount validation, snapshot archives, and the gateway's cleanup paths have unit tests that run the real
-validator; the Docker-host mount path and the appliance's snapshot transfer have not run against Docker or the VM here. Known limits:
+**Verification status.** The [Linux guest](../../docs/QUALIFICATION.md#disposable-guest-results) loaded all
+29 programs and completed a real guarded Docker launch with a writable fixture mount. Selected operations
+were checked against the host receipt, including an explicit execute denial on a readable ELF. The grant engine,
+presets, mount validation, snapshot archives and gateway cleanup also have unit tests. Appliance snapshot transfer
+still needs a live run. The following limitations apply.
 
 - `bpf_d_path` is called only from hooks in the 6.8 kernel's sleepable LSM hook set, the only hooks where it is allowed (`file_open`,
   `file_receive`, `bprm_check_security`, `inode_getattr`, `mmap_file`, `path_mkdir`, `path_unlink`, `path_rmdir`, `path_rename`,
@@ -601,7 +611,9 @@ ssh -T -i ./poc-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@VM_H
 ssh -T -i ./poc-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@VM_HOST 'exit 7'
 ```
 
-The first command prints `12`. The third command returns SSH exit code 7.
+The first command prints `12`. The third command returns SSH exit code 7 after cleanup.
+Docker has up to 15 seconds to remove the target after the domain kill. Unproven
+cleanup returns 1 and records `cleanup_incomplete` in the gateway audit.
 Each command uses a fresh target and guard. The workspace persists between commands.
 Ordinary DNS, HTTP, and HTTPS work without address overrides:
 
@@ -694,8 +706,8 @@ base URLs such as `ANTHROPIC_BASE_URL=http://172.30.7.2:8443/anthropic`; no
 secret file, store or broker configuration is mounted into the target. The
 host agent starts the broker before this and stops it after the agent ends;
 its counts reach the receipt as `broker_counts` and `broker_evidence`, and the
-receipt's `broker` block records how the target joined. None of this has run
-with a Docker daemon or on a BPF LSM kernel; see `docs/BROKER.md`.
+receipt's `broker` block records how the target joined. The guest diagnostic tested the
+private network and guard with a listener in place of the broker. See [broker coverage](../../docs/BROKER.md#integration-status).
 
 ## Verify the guest kernel
 
@@ -749,8 +761,8 @@ EPERM/EACCES, not a generic error:
 - opening an existing file of a `read_only` tree on the writable folder for
   writing is denied, while a write into the workspace succeeds (not EROFS from
   the read-only rootfs; a new name there would be decided as a create);
-- exec of a real ELF (`/bin/true`) copied into a non-execute tree is denied,
-  while exec of the same ELF from an `execute` tree succeeds (not ENOEXEC);
+- a copy of `/bin/true` in a `read_only` tree has a readable ELF header. Execution
+  must leave an execute denial at that path. The original runs in an `execute` tree.
 - `mknod(2)` of a plain regular file in a writable tree is denied, while
   `open(O_CREAT)` of the same file succeeds — the create A/B that exercises the
   `path_mknod` open-vs-mknod decision, needing no capability so only the guard
@@ -764,14 +776,16 @@ EPERM/EACCES, not a generic error:
 - the broker's secret path and the host's secret store never open, and a random
   canary written to that store never appears in the agent's output.
 
-The driver then cross-checks the launch receipt's host block: every negative
-must match its own denial record, each record used once
+The driver cross-checks the launch receipt's host block. Every expected
+filesystem and process denial needs its own record, each record used once
 (`verify_kernel.EXPECTED_HOST_DENIALS`). Where the hook resolves a path the
 record must name exactly the probe's path (read of `$MOUNT/blocked/secret`,
 write of `$MOUNT/ro/data`, execute of `$MOUNT/elf/true`); the hooks that resolve
 none (`path_mknod` for mknod, mkfifo and the AF_UNIX bind, `path_link`, ptrace)
 need one path-less record of their operation per probe, so the three create
-probes need three. Each rendered denial path must also be container-absolute.
+probes need three. Each rendered denial path must also be container-absolute. The
+runner initially enters `/var/lib/agentgate/workspace` before changing to the fixture.
+Only that exact startup directory is accepted outside the rootfs and fixture trees.
 A probe that reports EACCES without its own record (the guard silently off, the
 error from elsewhere, or a denial of some other path such as Python writing
 `__pycache__` under `/usr`) fails the stage, as does a host-side overlay path.
@@ -781,12 +795,6 @@ once each; it is not exhaustive over paths or operations. It does not cover the
 socket LSM guard (none is attached), syscall filtering (none), descriptor
 passing beyond the recorded stdio, or the window before the command joins the
 domain. It needs the `live-mounts` capability, so it runs only on a docker-host
-VM, not the appliance guest. It cannot run in the build sandbox; its logic is
-unit-tested with fakes (`test_verify_kernel.py`), including a regression that
-the suite reports FAIL when deny-tree enforcement is off (a fake that records no
-denial) and when only `path_mknod` denies. `verify-probe.sh` is unexercised on a
-kernel, and a PASS of the previous kit proved little: its negative probes all
-failed for reasons unrelated to the guard (a read-only rootfs, a dropped
-capability, a non-ELF file, an unroutable address), and `deny-ptrace` could
-never satisfy its own expectation, so a kernel with filesystem enforcement
-silently off passed.
+VM. The [guest results](../../docs/QUALIFICATION.md#guarded-docker-launch) identify the
+tested build. The unit tests also deliberately omit guard records, substitute a read
+for an execute denial and introduce a host-side overlay path. Each must fail.

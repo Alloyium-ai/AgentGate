@@ -4,8 +4,9 @@ This is the contract for the single control plane. The Go service (`cmd/communit
 (`cmd/agentgate`) share one REST API, one set of roles, and one audit trail. Nothing here is implemented by this
 document; it fixes the shapes that each part builds against. Status of each part is tracked in the last section.
 
-Kernel enforcement is the existing guarded SSH POC (`poc/ssh-diagnostic`, `bpf/`). It has not been run on a BPF LSM
-kernel. Every launch record states that, until a verification report says otherwise.
+Kernel enforcement uses the guarded SSH POC (`poc/ssh-diagnostic`, `bpf/`). The
+[disposable guest](QUALIFICATION.md#disposable-guest-results) exercised selected decisions on a BPF LSM kernel.
+Every launch still reports `kernel_verified: false` because protocol v1 has no attestation field.
 
 ## Vocabulary
 
@@ -57,12 +58,16 @@ Rules every implementation enforces (`internal/control/prov_launchspec.go`; JSON
   `session` is a long-running agent. It allows 60 to 86400. The lifetime is the hard cap. The service writes the mode
   and lifetime into the launch policy (`pocpolicy.Document.ForLaunch`), so the kernel policy expires at the lifetime.
   The lifetime starts when the launch is queued (after approval), not when it was requested.
-- `agent.image` is an immutable digest reference (`name[:tag]@sha256:<64 hex>`). `agent.command` has at most 128
-  arguments and 32 KiB. `agent.env` holds at most 64 entries and no secrets: a validator rejects names that look like
-  credentials (`KEY`, `TOKEN`, `SECRET`, `PAT`, `*_KEY`, `*_PAT`, `*_AUTH`, and names containing `PASSWORD`, `PASSWD`,
-  `SECRET`, `TOKEN`, `APIKEY`, `API_KEY`, `PRIVATE_KEY`, `CREDENTIAL`, `AUTHORIZATION` or `COOKIE`) and reserved
-  names (`LD_*`, `DYLD_*`, `AGENTGATE_*`). Secrets arrive only through `secrets`.
-- `agent.workdir` defaults to `/var/lib/agentgate/workspace` and must be inside the workspace, `/tmp` or a spec mount.
+- `agent.image` requires a repository digest, up to 300 characters including the optional tag and registry port.
+  For example, use `registry.example:5000/team/agent@sha256:<64 lowercase hex>`. Ports range from 1 to 65535.
+  The launcher inspects the local repository and digest, omitting any tag, and checks the source revision.
+- Both modes require `agent.command`. Supply the program name or absolute path first, then one argument per entry.
+  The launcher accepts up to 64 nonempty entries of at most 4096 bytes each. The command and environment
+  combined are limited to 16 KiB.
+- `agent.env` holds at most 64 names of up to 64 characters each. The service rejects credential-like names and
+  runtime settings such as `PATH`, `IFS`, `ENV`, `BASH_ENV`, `SHELLOPTS`, `PS4`, `LD_*`, `DYLD_*` and
+  `AGENTGATE_*`. Secrets arrive only through `secrets`.
+- `agent.workdir` defaults to `/var/lib/agentgate/workspace` and must be inside the workspace or a declared mount.
 - `access` is either `{"profile": NAME, "version": N}` or `{"inline": DOCUMENT}`, never both. A launch policy is
   always `agentgate.poc.v2` (filesystem and process controls); a version one profile cannot launch. The effective
   policy is the profile document plus one access entry per mount, with the launch mode and lifetime. Its SHA-256 is
@@ -350,7 +355,7 @@ the service's error envelope (`{"error":{"code","message"},"request_id"}`). Ever
 | `/profiles/{id}` | GET, PATCH | viewer, admin | detail; change `require_approval` (admin only): `false` approves exactly one reviewed `version` and `digest`, `true` clears it |
 | `/profiles/{id}/versions` | GET, POST | viewer, editor | immutable versions; a new version names the latest as its parent |
 | `/profiles/{id}/versions/{n}` | GET | viewer | one version with its document and digest |
-| `/profiles/{id}/versions/{n}/grants` | POST | editor | 1 to 16 typed edits (read, write, exec, deny, allow-web, deny-web, dns, signal, anon-exec, mount, unmount, device, preset, revoke) on the latest version, producing a new version or a no-op; `"dry_run": true` answers the same (document, `from_digest`, `digest`, `changes`) and stores nothing |
+| `/profiles/{id}/versions/{n}/grants` | POST | editor | 1 to 16 typed edits (read, write, exec, deny, allow-web, deny-web, dns, taskboard, signal, anon-exec, mount, unmount, device, preset, revoke) on the latest version, producing a new version or a no-op; `"dry_run": true` answers the same (document, `from_digest`, `digest`, `changes`) and stores nothing |
 | `/profiles/{id}/versions/{n}/evaluate` | POST | policy reader for a saved version, editor for a dry run | Evaluate one endpoint or resolved file path with the base policy compiler. Optionally compare the same operation after applying the proposed edits in memory. Audited as `profile.evaluated`. |
 | `/access-presets` | GET | viewer | presets, edit actions and revoke kinds |
 | `/launches` | GET, POST | viewer, launcher | list newest first with filters `state` (a state, `active` or `ended`), `target`, `name` (substring), `requester`, `mine`, pages of `limit` (1 to 200, default 100) and an opaque `cursor` (`next_cursor` of the previous page, bound to the same filters); create from a spec (validates, returns the plan) |
@@ -409,7 +414,7 @@ agentgate target ls | add NAME | enroll NAME | status NAME | approve-key NAME --
 agentgate target pin NAME --host-key-id ID | rename NAME NEW | retire NAME
 agentgate profile ls | show NAME | new NAME [--preset P | --file DOC] | versions NAME | approval NAME required|auto --version N
 agentgate preset ls
-agentgate grant PROFILE read|write|exec|deny PATH | web [allow|deny] PROTO... | dns IP... | signal SIG...
+agentgate grant PROFILE read|write|exec|deny PATH | web [allow|deny] PROTO... | dns IP... | taskboard IP PORT TASK_ID | signal SIG...
                         | anon-exec | mount NAME [--mode read-only|read-write] | unmount NAME | device DEVICE | preset NAME
                         | revoke KIND VALUE...        [--dry-run] [--upgrade]
 agentgate launch -f spec.json | --name N --target T --mode oneshot|session --lifetime D --profile P[@V]
@@ -575,10 +580,10 @@ broker address. Design, threat model, configuration and limits: [BROKER.md](BROK
    retiring target polls only for those jobs, a refused removal is queued again up to 5 times, and the host's last
    confirmation (`secret.deleted`) retires the target and revokes its key.
 
-**Integration status.** Connected and tested in process (real service, host agent, host protocol and broker; a TLS
-fake upstream; Docker and the guard faked). Not exercised: Docker, the BPF LSM guard with a broker endpoint, real DNS
-and upstreams, systemd. Not implemented: `expose.placeholder_env`, a taskboard endpoint in a launch with secrets (needs
-a BPF change), brokers in the one-command appliance. The earlier `hostproto.SealSecret` format is removed. Details in
+**Integration status.** In-process tests exercise the real service, host agent, protocol and broker with a TLS
+test upstream. The separate Docker guest test exercised a private listener and the exact broker endpoint rules.
+The full broker deployment with real DNS and upstreams remains unverified. The preview lacks
+`expose.placeholder_env`, a taskboard endpoint in a launch with secrets and brokers in the one-command appliance. The earlier `hostproto.SealSecret` format is removed. Details in
 [BROKER.md](BROKER.md#integration-status).
 
 ## Security invariants
@@ -729,9 +734,8 @@ machine's clock skew, token, target state, host key approval and local pin, hear
 last heartbeat, `bpf-lsm`, `brokered-secrets` (and why it is missing) and whether the host's own mount roots cover the
 service's, each with the exact fix.
 
-Not exercised here: `install.sh` as root on a real system (user creation, `systemctl daemon-reload`), both compose
-overrides (`docker compose config` included) and the image build, because the build sandbox has no Docker, no
-systemd and no BPF LSM kernel. `shellcheck` was not available.
+The installer tests use an isolated root. System user creation, service registration and both Compose overrides
+still need a deployment check.
 
 ## API cookbook
 
@@ -895,20 +899,21 @@ curl -sS -X POST "$U/api/v1/targets/local/enrollment" -H "Authorization: Bearer 
 ## Parts and status
 
 The build checks use isolated containers, a real Community process and controlled host and provider fixtures.
-Live workload enforcement, systemd installation, the broker with a real upstream and the full BPF-LSM VM walkthrough
-remain unverified. Every launch reports `kernel_verified: false`. See the [verification steps](../README.md#status-and-verification).
+A [disposable guest](QUALIFICATION.md#control-plane-and-host-daemon) exercised a guarded Docker workload via Community, the CLI, a separate approver and a systemd host agent.
+The broker with a real upstream and the full VM walkthrough remain unverified. Every launch reports
+`kernel_verified: false`. See the [verification steps](../README.md#status-and-verification).
 
 | Part | Where | Status | Tested with | Not exercised |
 | --- | --- | --- | --- | --- |
 | This contract | `docs/PROVISIONING.md` | written | the API cookbook matches the routes (OpenAPI test, audit catalog test) | |
 | Control plane: store, API, roles, job queue, audit | `internal/control`, `internal/access`, `internal/hostproto`, `cmd/community` | implemented (schema 11): targets (enrollment, key approval, retirement that waits for the host to delete its secrets, mount roots checked when a launch is planned and again when it is queued, the host's own mount roots and clock skew from its heartbeat), profiles and typed grants with a server-side dry run, automatic approval per reviewed profile version, launches (plans, approval by a different person including linked identities, cursor-paged lists, summary, events and logs as SSE), sealed secrets whose injection policy is sealed with the value, a broker network per launch from a per-target table, receipts, API tokens, rate limits keyed by the forwarded client behind trusted proxies | Go tests against the real store and HTTP server, with fake hosts on the real host protocol; every endpoint has negative tests (role, tenant, size, malformed) and an audited action; schema migrations from older versions | a production deployment |
 | Web UI | `web/src` | Overview, Targets, Access profiles, Policies, Policy builder, Launches, Secrets, API tokens, Local users, Identity & SSO, evidence and audit | Node unit tests, fixture-based browser suites and [Community over HTTPS](DEVELOPMENT.md#browser-integration-test) with SQLite and a test issuer | live customer IdP and production workloads |
-| CLI | `cmd/agentgate`, `internal/cli`, `docs/CLI.md` | implemented, including `doctor` (this machine's and the host's clock, broker availability and why, mount roots), `up` with the broker settings and mount roots, `identity`, and a configuration that never follows `HOME` under `sudo` | a fake API built from the OpenAPI document; end to end against the real service in process (login, targets, key approval, grants, seal key, secret set with receipt, plans, launches, approval, logs, doctor, identity links); every documented command parses | `up` with real Docker, `sudo` and `agentgate-hostd` (a fake runner only) |
-| Host agent | `cmd/agentgate-hostd`, `internal/hostd` | implemented: enroll (prints the host key id and fingerprint), poll, verify and run jobs once, durable outbox, lifetime and lost-service grace, crash reconciliation, sealed secret store enforcing each secret's sealed policy, per-launch broker, secret deletion on retirement, the operator's own mount roots (`mount-roots`, refusing links, `..`, prefix confusion, mounts inside a root and private paths; stopping a launch whose root is removed), a launch's mounts and secrets bound to its signed spec, `status` with the broker and roots | Go tests with fakes, a Docker command recorder, real temporary directory trees and a substituted mount table; the Go and Python launcher-job and mount-roots drift tests | systemd, Docker, a real kernel, a real host's mount table |
-| Launch runtime | `poc/ssh-diagnostic` (`launch.py`, `launch_job.py`, `mounts.py`, `restart-target.sh`) | implemented on the guarded-target path; the taskboard bridge is mounted only when a launch asks; host folders checked again against the host's mount roots and the protected trees generated from `hostproto` | Python tests with fake hosts; `restart-target.sh` against a recording Docker stand-in | Docker, the BPF guard on a kernel |
+| CLI | `cmd/agentgate`, `internal/cli`, `docs/CLI.md` | implemented, including `doctor` (this machine's and the host's clock, broker availability and why, mount roots), `up` with the broker settings and mount roots, `identity`, and a configuration that never follows `HOME` under `sudo` | a fake API built from the OpenAPI document; end to end against the real service in process (login, targets, key approval, grants, seal key, secret set with receipt, plans, launches, approval, logs, doctor, identity links); every documented command parses. The guest ran `up --skip-host`, enrollment, approval and logs with a minimal control image | single-step `up` with the release image and broker |
+| Host agent | `cmd/agentgate-hostd`, `internal/hostd` | implemented: enroll (prints the host key id and fingerprint), poll, verify and run jobs once, durable outbox, lifetime and lost-service grace, crash reconciliation, sealed secret store enforcing each secret's sealed policy, per-launch broker, secret deletion on retirement, the operator's own mount roots (`mount-roots`, refusing links, `..`, prefix confusion, mounts inside a root and private paths; stopping a launch whose root is removed), a launch's mounts and secrets bound to its signed spec, `status` with the broker and roots | Go tests with fakes, a Docker command recorder, real temporary directory trees and a substituted mount table; the Go and Python launcher-job and mount-roots drift tests. The guest ran a systemd daemon and a Docker workload with a read-only mount | real upstream credentials |
+| Launch runtime | `poc/ssh-diagnostic` (`launch.py`, `launch_job.py`, `mounts.py`, `restart-target.sh`) | implemented on the guarded-target path; the taskboard bridge is mounted only when a launch asks; host folders checked again against the host's mount roots and the protected trees generated from `hostproto` | Python tests plus a guarded Docker workload on Linux 6.8 with a writable mount and private listener | Appliance snapshot transfer and real upstream credentials |
 | Credential broker | `cmd/agentgate-broker`, `internal/broker`, `internal/secretseal` | implemented and connected to the policy, service, host agent and launch runtime; see [BROKER.md](BROKER.md#integration-status) | in process end to end with a TLS fake upstream; fuzz targets for paths, rules and headers | the container recipe, systemd, real DNS and upstreams |
-| Packaging | `Makefile` (`make agentgate`), `deploy/install.sh`, `compose.yaml`, `deploy/compose.*.yaml` | implemented | `install.sh --root` (checksums, refusals, idempotence); `make agentgate` builds | `install.sh` as root (users, systemctl), Docker Compose, the image build; `shellcheck` was not available |
-| Kernel verification on a BPF LSM host | `poc/ssh-diagnostic/verify-kernel.sh`, `verify-probe.sh`, `verify_kernel.py`, `docs/QUALIFICATION.md` | kit written: per-program verifier results and guard A/B behaviour probes | its logic is unit-tested with fakes (`test_verify_kernel.py`), including a guard that silently enforces nothing | a BPF LSM kernel (not possible in the build sandbox) |
+| Packaging | `Makefile` (`make agentgate`), `deploy/install.sh`, `compose.yaml`, `deploy/compose.*.yaml` | implemented | `install.sh --root` (checksums, refusals, idempotence); `make agentgate` builds and the guest ran the installer and Compose with a minimal control image | full release image with the complete VM walkthrough |
+| Kernel verification on a BPF LSM host | `poc/ssh-diagnostic/verify-kernel.sh`, `verify-probe.sh`, `verify_kernel.py`, `docs/QUALIFICATION.md` | Per-program verifier results and allow/deny probes | 29 programs loaded and 33 checks passed on a disposable Linux 6.8 Docker host. Unit tests also simulate missing enforcement. | Other kernels and complete product qualification |
 
 Not built: `expose.placeholder_env`, a taskboard endpoint in a launch with secrets (needs a BPF change), brokers in the
 one-command appliance, a socket LSM guard and a syscall filter in the POC, `kernel_verified` from a signed verification

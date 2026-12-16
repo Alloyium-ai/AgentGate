@@ -1,6 +1,6 @@
 # AgentGate
 
-AgentGate lets a team define what a coding agent may reach, review a launch and trace the decision back to a policy version. The SSH and Docker guard is experimental. Kernel enforcement still needs verification on the supported disposable VM.
+AgentGate lets a team define what a coding agent may reach, review a launch and trace the decision back to a policy version. The SSH and Docker guard is experimental. See [what passed on the disposable Linux guest](docs/QUALIFICATION.md#disposable-guest-results) and the limits of those checks.
 
 ## Start in the browser
 
@@ -39,12 +39,12 @@ The audit records the effective policy digest. The browser can import and export
 The guide includes the owned VM prerequisites, Docker builds, setup, command examples, and audit instructions.
 
 This is experimental software. The SSH POC supports a focused network flow with a 25-second command cutoff.
-Filesystem, executable, and process controls are implemented for the SSH POC as an opt-in policy version, but they are not yet exercised on a BPF LSM kernel. There is no syscall filter.
+The opt-in v2 policy adds filesystem, executable and process controls. Selected allow and deny cases passed on Linux 6.8 with BPF LSM. There is no syscall filter.
 Normal full-policy product admission remains closed. This does not prevent the explicitly isolated SSH POC.
 
 A provisioning control plane launches agents into the same guarded targets: a Go service with a REST API, a browser UI and the `agentgate` CLI, a host agent (`agentgate-hostd`) on each target, and a per-launch credential broker.
 It covers targets and host key approval, versioned access profiles, launches with a second person's approval, sealed secrets and audit.
-Read [provisioning](docs/PROVISIONING.md), the [CLI](docs/CLI.md) and the [quickstart](poc/ssh-diagnostic/README.md#quickstart-provision-grant-launch-control-plane), which has never run as a whole.
+Read [provisioning](docs/PROVISIONING.md), the [CLI](docs/CLI.md) and the [quickstart](poc/ssh-diagnostic/README.md#quickstart-provision-grant-launch-control-plane).
 
 The source includes a local policy API and browser UI, versioned policies, approval requests, basic roles, audit export and verification.
 The `ssh/` directory includes a standalone forced-command ingress and a read-only taskboard bridge. The [guarded SSH POC](poc/ssh-diagnostic/README.md) includes portable Docker targets and per-command setup. Full product qualification remains open.
@@ -59,9 +59,11 @@ REST API, UI and CLI; the host agent; the launch runtime on the guarded-target p
 sealed secret relay; packaging (`make agentgate`, `deploy/install.sh`, compose files); and a kernel verification kit
 (`poc/ssh-diagnostic/verify-kernel.sh`).
 
-**Verified in isolation.** The Go race suite runs in a container. Python tests use controlled stand-ins for the appliance, runtime and kernel probes. Browser tests cover fixture-based launches, approvals and secret handling. A separate Chromium test uses the real Community service, signed configuration, SQLite, HTTPS and a local test OIDC provider. It checks policy import and export, version persistence, review, role boundaries and identity changes. BPF compilation checks the build only.
+**Verified in isolation.** The Go race suite runs in a container. Python tests use controlled stand-ins for the appliance, runtime and kernel probes. Browser tests cover fixture-based launches, approvals and secret handling. A separate Chromium test uses the real Community service, signed configuration, SQLite, HTTPS and a local test OIDC provider. It checks policy import and export, simulation, version persistence, review, role boundaries and identity changes.
 
-**Still unverified.** This branch needs an end-to-end run with the configured host daemon, Docker workload, credential broker, real upstream and supported BPF-LSM kernel. The current protocol reports `kernel_verified: false` for every launch. A successful UI test cannot qualify host enforcement.
+**Verified on a disposable guest.** All 29 BPF programs loaded. A guarded Docker launch passed 33 checks with complete evidence and no event loss. A pinned-key SSH session ran Python and fetched a synthetic task over the bridge. A second test enrolled a host daemon, required another account to approve a launch, ran Python in Docker and returned logs and a receipt. The kernel probes used a private listener for the broker endpoint. The [guest results](docs/QUALIFICATION.md#disposable-guest-results) identify the tested revision and scope.
+
+**Still unverified.** This branch needs an end-to-end run with the release control image, credential broker and real upstream on a supported BPF-LSM kernel. The current protocol reports `kernel_verified: false` for every launch. A successful UI test cannot qualify host enforcement.
 
 **Reviews.** Two independent adversarial review rounds examined this code. The findings they confirmed were fixed in
 follow-up commits with regression tests (the pull request lists them); a review does not show that no defect remains.
@@ -80,8 +82,8 @@ with data you need:
 4. [Allow the dedicated fixture folder](poc/ssh-diagnostic/README.md#verify-the-guest-kernel) on the disposable
    Docker host. Run `sudo /var/lib/agentgate-poc-demo/verify-kernel.sh --instance demo --self-check`, then
    `sudo /var/lib/agentgate-poc-demo/verify-kernel.sh --instance demo --report ./verify-report.json`.
-5. Read the report: each BPF program's verifier result is reported verbatim, and every behaviour probe states what it
-   expected and what it saw. Expect first-boot failures. The kit never sets `kernel_verified`; check the kernel
+5. Read the report in **Targets → Inspect local report** or open the JSON file. Each program's verifier result and
+   each probe's expected and observed outcomes are recorded. The kit never sets `kernel_verified`. Check the kernel
    assumptions in [qualification status](docs/QUALIFICATION.md) before relying on any result.
 
 ## Build and test

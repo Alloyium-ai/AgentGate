@@ -22,7 +22,7 @@ NAME = re.compile(r'[a-z0-9][a-z0-9-]{0,39}')
 MOUNT_NAME = re.compile(r'[a-z0-9][a-z0-9_-]{0,31}')
 DIGEST = re.compile(r'[a-f0-9]{64}')
 IMAGE_ID = re.compile(r'sha256:[a-f0-9]{64}')
-IMAGE_REFERENCE = re.compile(r'[a-z0-9][a-z0-9._/-]{0,127}@sha256:[a-f0-9]{64}')
+IMAGE_REFERENCE = re.compile(r'^([a-z0-9][a-z0-9.-]{0,127}:([1-9][0-9]{0,4})/)?[a-z0-9][a-z0-9._/-]{0,199}(:[A-Za-z0-9_][A-Za-z0-9._-]{0,63})?@sha256:[a-f0-9]{64}$')
 ENV_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
 PROGRAM = re.compile(r'[A-Za-z0-9._+/-]{1,255}')
 WORKDIR = re.compile(r'/[A-Za-z0-9._/-]{1,255}')
@@ -47,6 +47,19 @@ MAX_SECRETS = 8
 TASKBOARD_BRIDGE = '/run/agentgate/taskboard'
 BROKER_KEYS = {'network', 'subnet', 'address', 'port', 'target_address', 'env'}
 ROUTE = re.compile(r'[a-z0-9][a-z0-9-]{0,39}')
+
+
+def repository_digest(image):
+    """Return the immutable RepoDigests spelling, preserving any registry port."""
+    if not isinstance(image, str) or len(image) > 300:
+        return None
+    match = IMAGE_REFERENCE.fullmatch(image)
+    if not match or (match[2] and int(match[2]) > 65535):
+        return None
+    # Docker RepoDigests omits an optional tag. Never resolve a tag by itself.
+    if match[3]:
+        return image[:match.start(3)] + image[match.end(3):]
+    return image
 
 
 class JobError(ValueError):
@@ -232,7 +245,7 @@ def check_spec(spec, capabilities, mounts):
        set(agent) - {'image', 'command', 'env', 'workdir'}:
         raise JobError('agent needs image and command, and may add env and workdir')
     image = agent['image']
-    if not isinstance(image, str) or not (IMAGE_ID.fullmatch(image) or IMAGE_REFERENCE.fullmatch(image)):
+    if not isinstance(image, str) or not (IMAGE_ID.fullmatch(image) or repository_digest(image)):
         raise JobError('agent.image must be an immutable digest: sha256:HEX or NAME@sha256:HEX')
     command = agent['command']
     if not isinstance(command, list) or not 1 <= len(command) <= MAX_ARGS:

@@ -85,6 +85,7 @@ auto prints the version's digest and sends it, so a version that differs from th
   read|write|exec|deny PATH       grant read-only, writable, executable or denied access to a tree
   web [allow|deny] [PROTO...]     allow or deny public web protocols (http, https, quic, all)
   dns IP [IP [IP]]                set 1 to 3 public IPv4 resolvers
+  taskboard IP PORT TASK_ID       match the target’s private task board bridge
   signal SIG...                   allow signals within the agent's own process tree (TERM, INT, ...)
   anon-exec                       allow executable anonymous memory (JITs)
   mount NAME [--mode read-only|read-write]   allow the agent to use a spec mount NAME
@@ -140,6 +141,8 @@ func parseGrant(action string, values []string, mode string, upgrade bool) (Gran
 	case "allow-web", "deny-web":
 	case "dns":
 		err = need(1, 3, "1 to 3 public IPv4 resolver addresses")
+	case "taskboard":
+		err = need(3, 3, "a private IPv4 address, TCP port and task ID")
 	case "signal":
 		err = need(1, -1, "one or more signal names")
 	case "anon-exec":
@@ -163,7 +166,7 @@ func parseGrant(action string, values []string, mode string, upgrade bool) (Gran
 		}
 		edit.Kind, edit.Values = values[0], values[1:]
 	default:
-		return edit, usageError("unknown grant action %q (read, write, exec, deny, web, dns, signal, anon-exec, mount, unmount, device, preset, revoke)", action)
+		return edit, usageError("unknown grant action %q (read, write, exec, deny, web, dns, taskboard, signal, anon-exec, mount, unmount, device, preset, revoke)", action)
 	}
 	if len(edit.Values) == 0 {
 		edit.Values = nil

@@ -17,6 +17,20 @@ import (
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
+func TestPinnedImageReferences(t *testing.T) {
+	digest := "@sha256:" + strings.Repeat("a", 64)
+	for _, name := range []string{"registry.example:5000/team/agent", "localhost:1/test:dev", "127.0.0.1:65535/agent", "agent:qa", "team/" + strings.Repeat("x", 151)} {
+		if !ValidImageReference(name+digest) || ValidImageReference(name) {
+			t.Fatalf("must accept only the pinned form of %q", name)
+		}
+	}
+	for _, name := range []string{"registry:0/test", "registry:65536/test", "registry:5000/", "registry:5000//x", "https://registry/x", "--flag", "user@registry/agent", "registry:5000/" + strings.Repeat("a", 195) + ":" + strings.Repeat("b", 64)} {
+		if ValidImageReference(name + digest) {
+			t.Fatalf("accepted invalid reference %q", name)
+		}
+	}
+}
+
 // Fixed inputs so every golden file is reproducible. Ed25519 signatures are
 // deterministic, so the sealed envelopes are too.
 var (

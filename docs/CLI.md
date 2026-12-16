@@ -6,8 +6,8 @@ commands or long-running sessions. It is a thin client of the REST API in [PROVI
 command calls the same `/api/v1` endpoints as the UI, the service decides everything, and the CLI holds no policy logic
 of its own. Anything the CLI does, the UI can do, and the reverse.
 
-Kernel enforcement has not been verified on a BPF LSM kernel. Every plan and launch the CLI prints says
-`kernel_verified: false` until a verification report says otherwise.
+[Disposable guest tests](QUALIFICATION.md#disposable-guest-results) cover selected BPF LSM decisions.
+Every plan and launch the CLI prints says `kernel_verified: false`. Protocol v1 carries no trusted kernel report.
 
 Build it with the rest of the release set and install it (see [PROVISIONING.md](PROVISIONING.md#deploy)):
 
@@ -316,6 +316,7 @@ Global flags work before or after the command: `--context NAME`, `--server URL`,
 | `grant P web [allow] [PROTO...]` | `allow-web` with `http`, `https`, `quic` or `all` (empty: all) |
 | `grant P web deny [PROTO...]` | `deny-web` |
 | `grant P dns IP [IP [IP]]` | `dns` (replaces the resolvers) |
+| `grant P taskboard IP PORT TASK_ID` | `taskboard` (private IPv4, TCP port and positive task ID matching the target bridge) |
 | `grant P signal SIG...` | `signal` |
 | `grant P anon-exec` | `anon-exec` |
 | `grant P mount NAME [--mode read-only\|read-write]` | `mount` (access for a spec mount at `/var/lib/agentgate/mounts/NAME`) |
@@ -333,8 +334,8 @@ service returned.
 
 ### launch flags
 
-`--name` (default: from the image name), `--target` (default `local`), `--mode oneshot|session` (default `oneshot`,
-which needs a command after `--`), `--lifetime` (default 10m for oneshot, 1h for session; `90s`, `30m`, `2h`, `1d` or
+`--name` (derived from the image name by default), `--target` (default `local`), `--mode oneshot|session`
+(default `oneshot`, both modes require a command after `--`), `--lifetime` (default 10m for oneshot, 1h for session, `90s`, `30m`, `2h`, `1d` or
 seconds), `--profile NAME[@VERSION]` (default: the latest version, which the CLI looks up and prints),
 `--image NAME@sha256:DIGEST`, `--mount SRC:NAME[:ro|snapshot|rw]` (default `ro`, a live read-only bind), `--secret
 REF[:ENV]` (default `ENV` is `REF_BASE_URL` in upper case; the CLI checks each REF against

@@ -20,6 +20,7 @@ import (
 	"path"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 
 	"alloyium.local/kernel-poc/internal/pocpolicy"
@@ -50,25 +51,26 @@ func conflict(format string, args ...any) error {
 
 // Actions.
 const (
-	ActionRead     = "read"
-	ActionWrite    = "write"
-	ActionExec     = "exec"
-	ActionDeny     = "deny"
-	ActionAllowWeb = "allow-web"
-	ActionDenyWeb  = "deny-web"
-	ActionDNS      = "dns"
-	ActionSignal   = "signal"
-	ActionAnonExec = "anon-exec"
-	ActionMount    = "mount"
-	ActionUnmount  = "unmount"
-	ActionDevice   = "device"
-	ActionPreset   = "preset"
-	ActionRevoke   = "revoke"
+	ActionRead      = "read"
+	ActionWrite     = "write"
+	ActionExec      = "exec"
+	ActionDeny      = "deny"
+	ActionAllowWeb  = "allow-web"
+	ActionDenyWeb   = "deny-web"
+	ActionDNS       = "dns"
+	ActionTaskboard = "taskboard"
+	ActionSignal    = "signal"
+	ActionAnonExec  = "anon-exec"
+	ActionMount     = "mount"
+	ActionUnmount   = "unmount"
+	ActionDevice    = "device"
+	ActionPreset    = "preset"
+	ActionRevoke    = "revoke"
 )
 
 // Actions lists every action, and RevokeKinds every kind revoke accepts.
 var (
-	Actions     = []string{ActionRead, ActionWrite, ActionExec, ActionDeny, ActionAllowWeb, ActionDenyWeb, ActionDNS, ActionSignal, ActionAnonExec, ActionMount, ActionUnmount, ActionDevice, ActionPreset, ActionRevoke}
+	Actions     = []string{ActionRead, ActionWrite, ActionExec, ActionDeny, ActionAllowWeb, ActionDenyWeb, ActionDNS, ActionTaskboard, ActionSignal, ActionAnonExec, ActionMount, ActionUnmount, ActionDevice, ActionPreset, ActionRevoke}
 	RevokeKinds = []string{"web", "dns", "read", "write", "exec", "deny", "signal", "anon-exec", "mount", "device"}
 	// Devices are the only character devices a policy may allow.
 	Devices = []string{"/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom", "/dev/tty"}
@@ -79,6 +81,7 @@ var (
 //	read|write|exec|deny   Values = [PATH]
 //	allow-web|deny-web     Values = protocols (http, https, quic, all); empty means all
 //	dns                    Values = 1..3 public IPv4 resolvers, replacing the list
+//	taskboard              Values = [private IPv4, TCP port, task ID] for an existing bridge
 //	signal                 Values = signal names (TERM or SIGTERM)
 //	anon-exec              no values
 //	mount                  Values = [NAME or /var/lib/agentgate/mounts/NAME], Mode read-only|read-write
@@ -666,6 +669,25 @@ func remove(list []string, v string) []string {
 	return out
 }
 
+func (ed *editor) taskboard(d pocpolicy.Document) (pocpolicy.Document, string, error) {
+	v := ed.edit.Values
+	if len(v) != 3 {
+		return d, "", usage("taskboard takes a private IPv4 address, TCP port and task ID")
+	}
+	port, err := strconv.Atoi(v[1])
+	if err != nil || port < 1 || port > 65535 || strconv.Itoa(port) != v[1] {
+		return d, "", usage("enter a TCP port from 1 to 65535")
+	}
+	id, err := strconv.ParseUint(v[2], 10, 53)
+	if err != nil || id < 1 || strconv.FormatUint(id, 10) != v[2] || int(id) < 1 || uint64(int(id)) != id {
+		return d, "", usage("enter a positive task ID up to 9007199254740991")
+	}
+	out := clone(d)
+	out.Taskboard = pocpolicy.Taskboard{Address: v[0], Protocol: "tcp", Port: port, TaskID: int(id)}
+	ed.notices = append(ed.notices, "The address, TCP port and task ID must match the isolated bridge configured on the target. Keep its token on the target.")
+	return out, fmt.Sprintf("Set the task board to %s:%d for task %d.", v[0], port, id), nil
+}
+
 func checkEdit(e Edit) error {
 	if !contains(Actions, e.Action) {
 		return usage("unknown action %q", e.Action)
@@ -709,6 +731,8 @@ func Apply(d pocpolicy.Document, e Edit) (Result, error) {
 		out, message, err = ed.web(d, false)
 	case ActionDNS:
 		out, message, err = ed.dns(d)
+	case ActionTaskboard:
+		out, message, err = ed.taskboard(d)
 	case ActionSignal:
 		out, message, err = ed.signal(d)
 	case ActionAnonExec:

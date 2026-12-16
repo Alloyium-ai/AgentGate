@@ -24,6 +24,12 @@ Open **Access profiles**, choose a profile and select **Test access**. The versi
 
 To compare a change on the shipped full example, choose **Change access → Network → Stage deny http**, record a reason and select **Preview (dry run)**. Choose **Test staged changes → HTTP → Compare results**. The saved version allows TCP 80. The proposed version denies it by default. Try **HTTPS** to check that TCP 443 still works. Close the dialog to revise the edits or apply a new version.
 
+For a launch without secrets, match the target's isolated task board under **Change access → Network**.
+The preset uses `10.10.10.10:8080` and task `1`. Enter the target's private IPv4 address, TCP port and task ID,
+then choose **Stage task board** and preview the edit. Test the new IP and port over TCP before applying.
+Evaluation checks the policy decision. It cannot check whether the service is running or the task exists.
+Keep the bridge token on the target. Launches with secrets use the broker in place of the task board.
+
 ![Comparing HTTP access on a saved profile and a dry run](images/test-access.png)
 
 The service records the outcome in the audit log. The simulation checks the base policy only. It never opens a file, checks Unix permissions, resolves symlinks or runs a workload. Review the effective launch plan for the actual mounts, broker endpoint and lifetime.
@@ -97,7 +103,7 @@ Reading a file leaves the target, policies and launch permissions unchanged.
 3. **What can this agent do?** explains the version in plain sentences and a table: area, permission, value, what it
    means, and its risk (*High risk*, *Medium risk*, *Low risk*, *Restricts access*). **Show policy JSON** shows the stored
    document read-only.
-4. **Change access** is a typed editor, never raw JSON. Sections: Network (public web per protocol, DNS resolvers),
+4. **Change access** is a typed editor, never raw JSON. Sections: Network (public web per protocol, DNS resolvers, private task board),
    Files (workspace, write, read, execute, devices from the six the policy allows, deny), Mounts (host folder name and read-only or read-write),
    Processes (signals) and Memory (executable anonymous memory), plus *Replace with a preset*. Each control stages one
    typed grant edit (at most 16) with a plain-language description and risk, for example "Let the agent run programs
@@ -182,9 +188,10 @@ in plaintext.
 1. *What and where*: name, an active target (with its capabilities), one-shot or session, and the lifetime in seconds,
    minutes or hours within the contract's bounds (one-shot 1 s to 1 h, session 1 min to 24 h). The clock starts when the
    launch is queued.
-2. *The agent*: image digest (`name[:tag]@sha256:<64 hex>`), command one argument per line (no shell), working
-   directory, and non-secret environment. Names that look like credentials or are reserved are refused with the
-   service's rule (`KEY`, `TOKEN`, `*_KEY`, `PASSWORD`, `LD_*`, `AGENTGATE_*`, …).
+2. *The agent* needs a pinned image such as `registry.example:5000/team/agent@sha256:<64 lowercase hex>`.
+   Enter the program and each argument on separate lines for both modes. Choose a working directory inside the
+   workspace or a declared mount. The command and environment share a 16 KiB limit. Keep credentials in the
+   secrets step. The runtime owns settings such as `PATH` and `LD_*`.
 3. *Access*: a stored profile and version, with its "What can this agent do?" summary, or an inline document (always
    needs approval, cannot use secrets).
 4. *Host folders*: name, host folder and mode. Modes the target does not advertise are disabled (`live-mounts` for

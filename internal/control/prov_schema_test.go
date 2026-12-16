@@ -64,6 +64,9 @@ func TestLaunchSpecSchemaAgreesWithTheValidator(t *testing.T) {
 		func(m map[string]any) { m["lifetime_seconds"] = 59 },
 		func(m map[string]any) { m["mode"] = "oneshot"; m["lifetime_seconds"] = 3601 },
 		func(m map[string]any) { m["mode"] = "oneshot"; m["agent"].(map[string]any)["command"] = []string{} },
+		func(m map[string]any) { delete(m["agent"].(map[string]any), "command") },
+		func(m map[string]any) { m["agent"].(map[string]any)["command"] = []string{"agent", ""} },
+		func(m map[string]any) { m["agent"].(map[string]any)["env"] = map[string]string{"PATH": "/tmp"} },
 		func(m map[string]any) { m["agent"].(map[string]any)["image"] = "agentgate-coding:latest" },
 		func(m map[string]any) {
 			m["agent"].(map[string]any)["env"] = map[string]string{"AWS_SECRET_ACCESS_KEY": "x"}

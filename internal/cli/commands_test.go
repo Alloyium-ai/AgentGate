@@ -244,13 +244,13 @@ func TestProfileAndGrantCommands(t *testing.T) {
 	if r.code != 0 || json.Unmarshal([]byte(r.stdout), &out) != nil || !out.Changed || out.Version.Number != 2 || len(out.Added) == 0 {
 		t.Fatalf("grant --json: %v", r)
 	}
-	for _, bad := range [][]string{{"grant", "dev", "read"}, {"grant", "dev", "fly", "x"}, {"grant", "dev", "dns", "1.1.1.1", "8.8.8.8", "9.9.9.9", "1.0.0.1"}, {"grant", "dev", "mount", "repo", "--mode", "exec"}} {
+	for _, bad := range [][]string{{"grant", "dev", "read"}, {"grant", "dev", "fly", "x"}, {"grant", "dev", "taskboard", "172.17.0.1", "18080"}, {"grant", "dev", "dns", "1.1.1.1", "8.8.8.8", "9.9.9.9", "1.0.0.1"}, {"grant", "dev", "mount", "repo", "--mode", "exec"}} {
 		if r = h.run("", bad...); r.code != ExitUsage {
 			t.Errorf("%v: %v", bad, r)
 		}
 	}
 	edits := map[string]access.Edit{}
-	for _, c := range [][]string{{"web", "https", "quic"}, {"web", "deny", "quic"}, {"dns", "1.1.1.1"}, {"signal", "TERM"}, {"anon-exec"}, {"mount", "repo", "--mode", "read-write"}, {"unmount", "repo"}, {"revoke", "web", "quic"}, {"preset", "python-dev"}, {"device", "/dev/urandom"}, {"revoke", "device", "/dev/tty"}} {
+	for _, c := range [][]string{{"web", "https", "quic"}, {"web", "deny", "quic"}, {"dns", "1.1.1.1"}, {"taskboard", "172.17.0.1", "18080", "2"}, {"signal", "TERM"}, {"anon-exec"}, {"mount", "repo", "--mode", "read-write"}, {"unmount", "repo"}, {"revoke", "web", "quic"}, {"preset", "python-dev"}, {"device", "/dev/urandom"}, {"revoke", "device", "/dev/tty"}} {
 		args := append([]string{"grant", "dev"}, c...)
 		before := len(h.api.requestsTo("POST /api/v1/profiles/{id}/versions/{n}/grants"))
 		if r = h.run("", args...); r.code != 0 {
@@ -263,6 +263,9 @@ func TestProfileAndGrantCommands(t *testing.T) {
 		var in control.GrantInput
 		mustDecode(t, reqs[len(reqs)-1].Body, &in)
 		edits[strings.Join(c, " ")] = in.Edits[0]
+	}
+	if e := edits["taskboard 172.17.0.1 18080 2"]; e.Action != access.ActionTaskboard || strings.Join(e.Values, " ") != "172.17.0.1 18080 2" {
+		t.Errorf("%+v", e)
 	}
 	if e := edits["web https quic"]; e.Action != "allow-web" || len(e.Values) != 2 {
 		t.Errorf("%+v", e)

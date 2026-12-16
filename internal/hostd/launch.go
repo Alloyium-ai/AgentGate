@@ -131,7 +131,7 @@ func prepareLaunch(job hostproto.Job, p hostproto.LaunchPayload, caps []string, 
 	if err := pocpolicy.ValidateLifetime(spec.Mode, spec.LifetimeSeconds); err != nil {
 		return nil, "invalid_lifetime", err
 	}
-	if !hostproto.ImagePattern.MatchString(spec.Agent.Image) && !strings.HasPrefix(spec.Agent.Image, "sha256:") {
+	if !hostproto.ValidImageReference(spec.Agent.Image) && !strings.HasPrefix(spec.Agent.Image, "sha256:") {
 		return nil, "invalid_image", errors.New("agent image must be an immutable digest reference")
 	}
 	for name := range spec.Agent.Env {

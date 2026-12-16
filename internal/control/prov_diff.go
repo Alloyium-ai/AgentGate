@@ -143,7 +143,7 @@ func PolicyChanges(a *pocpolicy.Document, b pocpolicy.Document) []PolicyChange {
 		if d.Taskboard == (pocpolicy.Taskboard{}) {
 			return nil
 		}
-		return str(d.Taskboard.Address + ":" + strconv.Itoa(d.Taskboard.Port))
+		return str(d.Taskboard.Address + ":" + strconv.Itoa(d.Taskboard.Port) + " · task " + strconv.Itoa(d.Taskboard.TaskID))
 	}
 	scalar("Network", "task board", field(a, taskboard), field(bp, taskboard))
 	fs := func(d *pocpolicy.Document) *pocpolicy.Filesystem {

@@ -463,7 +463,8 @@ copy remains.
 ## Integration status
 
 <a id="integration-requests"></a>Each earlier integration request is listed with what now implements it. "Connected"
-means implemented and exercised by tests in the build sandbox; nothing below ran on Docker or a BPF LSM kernel.
+means implemented and covered by integration tests. The [guest results](QUALIFICATION.md#guarded-docker-launch)
+separately describe the private endpoint and guard checks.
 
 ### Connected
 
@@ -555,7 +556,7 @@ present, the egress network present and the secret store usable.
 canary in a store directory, and `verify_kernel.py` judges, among others: `open(O_CREAT)` allowed, `mkfifo` and an
 `AF_UNIX` pathname bind denied, the broker endpoint reachable, the broker address on another port, the gateway and a
 neighbour in the `/29` refused with `EPERM`/`EACCES`, the secret paths unreadable, and the canary absent from the agent's
-output. The kit is unit-tested with fakes and has not run on a kernel.
+output. The full kit passed on the disposable Linux guest with this listener.
 
 **Fixes outside the integration code** (bugs found while connecting the parts):
 
@@ -572,9 +573,9 @@ output. The kit is unit-tested with fakes and has not run on a kernel.
 
 ### Remaining
 
-- **Kernel and Docker.** Nothing above ran with a Docker daemon (networks, `--ip`, `--internal`, bind mounts, the
-  privilege drop inside a container, user namespaces) or on a BPF LSM kernel (the guard allowing exactly the broker
-  endpoint). Run `verify-kernel.sh` on a disposable VM before relying on either.
+- **Kernel and Docker.** The guest covered Docker bridge setup, a fixture bind and the exact private endpoint.
+  The production broker container, its privilege drop, user namespaces and a real upstream still require
+  an end-to-end exercise on the intended deployment.
 - **Taskboard and broker together** needs the BPF change from the original request: up to four pilot endpoints in
   `struct net_policy` and an exact match in `pilot_endpoint()`. Until then a launch with secrets has no taskboard TCP
   endpoint. A launch target no longer gets the taskboard's `AF_UNIX` bridge volume unless its policy keeps the

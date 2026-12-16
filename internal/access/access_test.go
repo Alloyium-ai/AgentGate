@@ -188,3 +188,26 @@ func TestDeviceGrantsAllowOnlyTheSixDevices(t *testing.T) {
 		t.Fatal("the device allowlist changed")
 	}
 }
+
+func TestTaskboardGrant(t *testing.T) {
+	edit := Edit{Action: ActionTaskboard, Values: []string{"172.17.0.1", "18080", "2"}}
+	for _, doc := range []pocpolicy.Document{v1(t), full(t)} {
+		before := clone(doc)
+		r, err := Apply(doc, edit)
+		if err != nil || !r.Changed || len(r.Notices) == 0 || !reflect.DeepEqual(doc, before) {
+			t.Fatalf("edit must change a copy and explain the bridge constraint: %+v %v", r, err)
+		}
+		before.Taskboard = pocpolicy.Taskboard{Address: "172.17.0.1", Port: 18080, TaskID: 2, Protocol: "tcp"}
+		if !reflect.DeepEqual(r.Document, before) {
+			t.Fatalf("unexpected policy change: %+v", r.Document)
+		}
+		if again, err := Apply(r.Document, edit); err != nil || again.Changed {
+			t.Fatalf("not idempotent: %v", err)
+		}
+		for _, v := range [][]string{nil, {"localhost", "80", "1"}, {"8.8.8.8", "80", "1"}, {"172.17.0.1", "0", "1"}, {"172.17.0.1", "65536", "1"}, {"172.17.0.1", "80", "0"}, {"172.17.0.1", "80", "1e3"}, {"172.17.0.1", "80", "9007199254740992"}, {"172.17.0.1", "80", "1", "secret"}} {
+			if _, err := Apply(doc, Edit{Action: ActionTaskboard, Values: v}); err == nil {
+				t.Errorf("accepted %v", v)
+			}
+		}
+	}
+}

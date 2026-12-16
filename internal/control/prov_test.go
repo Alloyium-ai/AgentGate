@@ -935,16 +935,25 @@ func TestLaunchSpecValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	mutate := map[string]func(m map[string]any){
-		"name":          func(m map[string]any) { m["name"] = "Repo_Fixer" },
-		"long name":     func(m map[string]any) { m["name"] = strings.Repeat("a", 41) },
-		"mode":          func(m map[string]any) { m["mode"] = "daemon" },
-		"session short": func(m map[string]any) { m["lifetime_seconds"] = 59 },
-		"session long":  func(m map[string]any) { m["lifetime_seconds"] = 86401 },
-		"oneshot long":  func(m map[string]any) { m["mode"] = "oneshot"; m["lifetime_seconds"] = 3601 },
-		"oneshot zero":  func(m map[string]any) { m["mode"] = "oneshot"; m["lifetime_seconds"] = 0 },
-		"tag image":     func(m map[string]any) { m["agent"].(map[string]any)["image"] = "agentgate-coding:latest" },
-		"secret env":    func(m map[string]any) { m["agent"].(map[string]any)["env"] = map[string]string{"OPENAI_API_KEY": "x"} },
-		"token env":     func(m map[string]any) { m["agent"].(map[string]any)["env"] = map[string]string{"GH_TOKEN": "x"} },
+		"name":                    func(m map[string]any) { m["name"] = "Repo_Fixer" },
+		"long name":               func(m map[string]any) { m["name"] = strings.Repeat("a", 41) },
+		"mode":                    func(m map[string]any) { m["mode"] = "daemon" },
+		"session short":           func(m map[string]any) { m["lifetime_seconds"] = 59 },
+		"session without program": func(m map[string]any) { m["agent"].(map[string]any)["command"] = []string{} },
+		"relative program":        func(m map[string]any) { m["agent"].(map[string]any)["command"] = []string{"bin/agent"} },
+		"oversized command and env": func(m map[string]any) {
+			block := strings.Repeat("x", 4096)
+			m["agent"].(map[string]any)["command"] = []string{"agent", block, block, block}
+			m["agent"].(map[string]any)["env"] = map[string]string{"INPUT": block}
+		},
+		"invalid scratch cwd": func(m map[string]any) { m["agent"].(map[string]any)["workdir"] = "/tmp" },
+		"reserved shell env":  func(m map[string]any) { m["agent"].(map[string]any)["env"] = map[string]string{"BASH_ENV": "x"} },
+		"session long":        func(m map[string]any) { m["lifetime_seconds"] = 86401 },
+		"oneshot long":        func(m map[string]any) { m["mode"] = "oneshot"; m["lifetime_seconds"] = 3601 },
+		"oneshot zero":        func(m map[string]any) { m["mode"] = "oneshot"; m["lifetime_seconds"] = 0 },
+		"tag image":           func(m map[string]any) { m["agent"].(map[string]any)["image"] = "agentgate-coding:latest" },
+		"secret env":          func(m map[string]any) { m["agent"].(map[string]any)["env"] = map[string]string{"OPENAI_API_KEY": "x"} },
+		"token env":           func(m map[string]any) { m["agent"].(map[string]any)["env"] = map[string]string{"GH_TOKEN": "x"} },
 		"password env": func(m map[string]any) {
 			m["agent"].(map[string]any)["env"] = map[string]string{"DB_PASSWORD_FILE": "x"}
 		},

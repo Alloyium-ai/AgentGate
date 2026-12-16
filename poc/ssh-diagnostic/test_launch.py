@@ -737,6 +737,17 @@ class RealHostTest(unittest.TestCase):
         with self.assertRaisesRegex(launch.LaunchError, 'never pulled'):
             host.resolve_image('sha256:' + 'f' * 64)
 
+    def test_registry_port_survives_tag_canonicalization_and_digest_is_checked(self):
+        name = 'registry.local:5000/team/agent'
+        digest = '@sha256:' + '1' * 64
+        host, calls = self.host([(['/usr/bin/docker', 'image', 'inspect'],
+                                  self.image({'org.opencontainers.image.revision': 'a' * 40}, [name + digest]))])
+        self.assertEqual(host.resolve_image(name + ':qa' + digest), 'sha256:' + 'f' * 64)
+        self.assertEqual(calls[-1][-1], name + digest)
+        with self.assertRaisesRegex(launch.LaunchError, 'not this local image'):
+            host.resolve_image(name + ':qa@sha256:' + '2' * 64)
+        self.assertFalse(any('pull' in call for call in calls))
+
     def test_script_failures_carry_a_bounded_message(self):
         host, calls = self.host([([], subprocess.CompletedProcess([], 3, b'', b'x' * 5000 + b'guard said no'))])
         with self.assertRaisesRegex(launch.LaunchError, 'exit 3.*guard said no'):

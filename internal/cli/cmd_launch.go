@@ -197,11 +197,11 @@ func (e *env) buildSpec(ctx context.Context, c *Client, f launchFlags, tail []st
 	if spec.Agent.Workdir == "" {
 		spec.Agent.Workdir = "/var/lib/agentgate/workspace"
 	}
-	if spec.Mode == "oneshot" && len(tail) == 0 {
-		return nil, usageError("a oneshot launch runs a command: put it after --, for example: agentgate launch ... -- python3 -m pytest")
+	if len(tail) == 0 {
+		return nil, usageError("put the command after -- in either launch mode, e.g. agentgate launch ... -- python3 -m pytest")
 	}
 	if spec.Name == "" {
-		base := path.Base(strings.SplitN(strings.SplitN(f.image, "@", 2)[0], ":", 2)[0])
+		base := strings.SplitN(path.Base(strings.SplitN(f.image, "@", 2)[0]), ":", 2)[0]
 		spec.Name = strings.Trim(imageNamePart.ReplaceAllString(strings.ToLower(base), "-"), "-")
 		if len(spec.Name) > 40 {
 			spec.Name = spec.Name[:40]

@@ -71,6 +71,18 @@ test("lifetime bounds match the service", (t) => {
 });
 
 // ---- spec builder --------------------------------------------------------------------
+test("the launch form accepts private registry ports only with an immutable digest", () => {
+  const digest = "@sha256:" + "a".repeat(64);
+  const accepted = (image) => !M.buildSpec({ ...goodForm(), image }).issues.some((issue) => issue.field === "image");
+  for (const name of ["registry.example:5000/team/agent", "localhost:1/test:dev", "127.0.0.1:65535/agent"]) {
+    assert(accepted(name + digest));
+    assert(!accepted(name));
+  }
+  for (const name of ["registry:0/test", "registry:65536/test", "registry:5000//x", "https://registry/x", "--flag"]) {
+    assert(!accepted(name + digest), name);
+  }
+});
+
 test("the guided form builds the contract's example spec", () => {
   const { spec, issues } = M.buildSpec(goodForm());
   assert.deepEqual(issues, []);
@@ -96,10 +108,14 @@ test("every rule the form enforces reports a field", () => {
   assert.ok(issue({ mode: "session", lifetime_seconds: 59 }).includes("lifetime_seconds"));
   assert.ok(issue({ mode: "oneshot", lifetime_seconds: 60, command: [] }).includes("command"));
   assert.ok(issue({ image: "agentgate-coding:latest" }).includes("image"));
+  for (const command of [[],["bin/agent"], ["-x"], ["agent", ""], Array(65).fill("x")])
+    assert.ok(issue({ command }).includes("command"));
+  assert.ok(issue({ workdir: "/tmp" }).includes("workdir"));
+  assert.ok(issue({ command: ["agent", ...Array(3).fill("a".repeat(4096))],env:[{name:"X",value:"b".repeat(4096)}] }).includes("env"));
   for (const name of ["API_KEY", "GITHUB_TOKEN", "TOKEN", "MY_PAT", "DB_PASSWORD", "aws_secret_access_key", "OPENAI_APIKEY", "X_AUTH", "SESSION_COOKIE"])
     assert.ok(issue({ env: [{ name, value: "x" }] }).includes("env.0"), name);
-  for (const name of ["LD_PRELOAD", "AGENTGATE_X", "DYLD_INSERT_LIBRARIES", "1BAD"]) assert.ok(issue({ env: [{ name, value: "x" }] }).includes("env.0"), name);
-  for (const name of ["EDITOR", "PATH", "KEYBOARD", "PATTERN", "HOME"]) assert.deepEqual(issue({ env: [{ name, value: "x" }] }), [], name);
+  for (const name of ["LD_PRELOAD", "AGENTGATE_X", "DYLD_INSERT_LIBRARIES", "1BAD", "PATH", "IFS", "bash_env", "X".repeat(65)]) assert.ok(issue({ env: [{ name, value: "x" }] }).includes("env.0"), name);
+  for (const name of ["EDITOR", "KEYBOARD", "PATTERN", "HOME"]) assert.deepEqual(issue({ env: [{ name, value: "x" }] }), [], name);
   for (const source of ["/etc/app", "/home/alice", "/home", "/srv/x/.ssh/keys", "/var/lib/agentgate/x", "/var/lib/agentgate-demo", "/srv/a/", "/srv/../etc", "/srv/a b", "/"])
     assert.ok(issue({ mounts: [{ name: "repo", source, mode: "snapshot" }] }).includes("mounts.0.source"), source);
   assert.deepEqual(issue({ mounts: [{ name: "repo", source: "/home/alice/project", mode: "snapshot" }] }), []);

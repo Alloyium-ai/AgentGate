@@ -18,11 +18,10 @@ import (
 // Launch spec bounds (agentgate.launch.v1).
 const (
 	MaxLaunchSpecBytes = 64 << 10
-	maxCommandArgs     = 128
-	maxCommandBytes    = 32 << 10
+	maxCommandArgs     = 64
+	maxCommandBytes    = 16 << 10
 	maxArgBytes        = 4096
 	maxEnvEntries      = 64
-	maxEnvBytes        = 32 << 10
 	maxEnvValueBytes   = 4096
 	oneshotMin         = 1
 	oneshotMax         = 3600
@@ -32,13 +31,15 @@ const (
 )
 
 var (
-	envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	programPattern = regexp.MustCompile(`^[A-Za-z0-9._+/-]{1,255}$`)
+	workdirPattern = regexp.MustCompile(`^/[A-Za-z0-9._/-]+$`)
+	envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
 	// secretEnvPattern matches names that look like credentials. A spec that
 	// sets one in agent.env is rejected: secrets arrive only through brokers.
-	secretEnvPattern = regexp.MustCompile(`(?i)(^(KEY|TOKEN|SECRET|PAT)$|_(KEY|PAT|AUTH)$|PASSWORD|PASSWD|SECRET|TOKEN|APIKEY|API_KEY|PRIVATE_KEY|CREDENTIAL|AUTHORIZATION|COOKIE)`)
+	secretEnvPattern = regexp.MustCompile(`(?i)(^(KEY|TOKEN|SECRET|PAT)$|_(KEY|PAT|AUTH)$|KEY$|PASSWORD|PASSWD|SECRET|TOKEN|APIKEY|API_KEY|PRIVATE_KEY|CREDENTIAL|AUTHORIZATION|COOKIE)`)
 	// reservedEnvPattern names variables the runtime owns or that change how
 	// programs load code.
-	reservedEnvPattern = regexp.MustCompile(`(?i)^(LD_|AGENTGATE_|DYLD_)`)
+	reservedEnvPattern = regexp.MustCompile(`(?i)^(LD_|AGENTGATE_|DYLD_|(PATH|IFS|ENV|BASH_ENV|SHELLOPTS|PS4)$)`)
 )
 
 func specError(format string, args ...any) error {
@@ -97,9 +98,6 @@ func checkSpec(spec *hostproto.LaunchSpec) error {
 		if spec.LifetimeSeconds < oneshotMin || spec.LifetimeSeconds > oneshotMax {
 			return specError("a oneshot lifetime_seconds is %d to %d", oneshotMin, oneshotMax)
 		}
-		if len(spec.Agent.Command) == 0 {
-			return specError("a oneshot launch needs agent.command")
-		}
 	case "session":
 		if spec.LifetimeSeconds < sessionMin || spec.LifetimeSeconds > sessionMax {
 			return specError("a session lifetime_seconds is %d to %d", sessionMin, sessionMax)
@@ -127,20 +125,24 @@ func checkSpec(spec *hostproto.LaunchSpec) error {
 
 func checkAgent(spec *hostproto.LaunchSpec) error {
 	a := &spec.Agent
-	if !hostproto.ImagePattern.MatchString(a.Image) {
+	if !hostproto.ValidImageReference(a.Image) {
 		return specError("agent.image must be an immutable digest reference (name@sha256:<64 hex>)")
 	}
-	if a.Command == nil {
-		a.Command = []string{}
+	if len(a.Command) == 0 {
+		return specError("a %s launch needs agent.command", spec.Mode)
 	}
 	if len(a.Command) > maxCommandArgs {
 		return specError("agent.command has at most %d arguments", maxCommandArgs)
 	}
+	prog := a.Command[0]
+	if !programPattern.MatchString(prog) || strings.HasPrefix(prog, "-") || strings.HasSuffix(prog, "/") || strings.Contains("/"+prog+"/", "/../") || (strings.Contains(prog, "/") && !strings.HasPrefix(prog, "/")) {
+		return specError("agent.command must begin with a program name or an absolute path")
+	}
 	total := 0
 	for _, arg := range a.Command {
 		total += len(arg)
-		if len(arg) > maxArgBytes || strings.ContainsRune(arg, 0) || !utf8.ValidString(arg) {
-			return specError("each agent.command argument is UTF-8 without NUL and at most %d bytes", maxArgBytes)
+		if arg == "" || len(arg) > maxArgBytes || strings.ContainsRune(arg, 0) || !utf8.ValidString(arg) {
+			return specError("each agent.command argument must be nonempty UTF-8 without NUL and at most %d bytes", maxArgBytes)
 		}
 	}
 	if total > maxCommandBytes {
@@ -152,7 +154,6 @@ func checkAgent(spec *hostproto.LaunchSpec) error {
 	if len(a.Env) > maxEnvEntries {
 		return specError("agent.env has at most %d entries", maxEnvEntries)
 	}
-	total = 0
 	for name, value := range a.Env {
 		total += len(name) + len(value)
 		if !envNamePattern.MatchString(name) {
@@ -168,8 +169,8 @@ func checkAgent(spec *hostproto.LaunchSpec) error {
 			return specError("agent.env value for %q is UTF-8 without NUL and at most %d bytes", name, maxEnvValueBytes)
 		}
 	}
-	if total > maxEnvBytes {
-		return specError("agent.env is at most %d bytes", maxEnvBytes)
+	if total > maxCommandBytes {
+		return specError("agent.command and agent.env together are at most %d bytes", maxCommandBytes)
 	}
 	if a.Workdir == "" {
 		a.Workdir = defaultWorkdir
@@ -177,12 +178,15 @@ func checkAgent(spec *hostproto.LaunchSpec) error {
 	if err := canonicalPath("agent.workdir", a.Workdir, 160); err != nil {
 		return err
 	}
-	ok := within(defaultWorkdir, a.Workdir) || within("/tmp", a.Workdir)
+	if !workdirPattern.MatchString(a.Workdir) {
+		return specError("agent.workdir contains unsupported characters")
+	}
+	ok := within(defaultWorkdir, a.Workdir)
 	for _, m := range spec.Mounts {
 		ok = ok || within(access.MountRoot+"/"+m.Name, a.Workdir)
 	}
 	if !ok {
-		return specError("agent.workdir must be inside the workspace, /tmp or a spec mount")
+		return specError("agent.workdir must be inside the workspace or a spec mount")
 	}
 	return nil
 }
@@ -296,13 +300,13 @@ func LaunchSpecSchema() map[string]any {
 			"mode":             map[string]any{"enum": []string{"oneshot", "session"}},
 			"lifetime_seconds": map[string]any{"type": "integer", "minimum": oneshotMin, "maximum": sessionMax},
 			"agent": map[string]any{
-				"type": "object", "additionalProperties": false, "required": []string{"image"},
+				"type": "object", "additionalProperties": false, "required": []string{"image", "command"},
 				"properties": map[string]any{
 					"image":   str(hostproto.ImagePattern.String(), 300),
-					"command": map[string]any{"type": "array", "maxItems": maxCommandArgs, "items": map[string]any{"type": "string", "maxLength": maxArgBytes, "pattern": "^[^\\x00]*$"}},
+					"command": map[string]any{"type": "array", "minItems": 1, "maxItems": maxCommandArgs, "items": map[string]any{"type": "string", "minLength": 1, "maxLength": maxArgBytes, "pattern": "^[^\\x00]*$"}},
 					"env": map[string]any{"type": "object", "maxProperties": maxEnvEntries, "propertyNames": envName,
 						"additionalProperties": map[string]any{"type": "string", "maxLength": maxEnvValueBytes, "pattern": "^[^\\x00]*$"}},
-					"workdir": str(`^/[^\x00\n]*[^/]$`, 160),
+					"workdir": str(workdirPattern.String(), 160),
 				},
 			},
 			"access": map[string]any{
@@ -337,14 +341,15 @@ func LaunchSpecSchema() map[string]any {
 		},
 		"allOf": []any{
 			map[string]any{"if": map[string]any{"properties": map[string]any{"mode": map[string]any{"const": "oneshot"}}, "required": []string{"mode"}},
-				"then": map[string]any{"properties": map[string]any{"lifetime_seconds": map[string]any{"maximum": oneshotMax}, "agent": map[string]any{"required": []string{"image", "command"}, "properties": map[string]any{"command": map[string]any{"minItems": 1}}}}}},
+				"then": map[string]any{"properties": map[string]any{"lifetime_seconds": map[string]any{"maximum": oneshotMax}}}},
 			map[string]any{"if": map[string]any{"properties": map[string]any{"mode": map[string]any{"const": "session"}}, "required": []string{"mode"}},
 				"then": map[string]any{"properties": map[string]any{"lifetime_seconds": map[string]any{"minimum": sessionMin}}}},
 		},
 		"x-max-bytes": MaxLaunchSpecBytes,
 		"x-service-rules": []string{
 			"mount names and secret refs are unique; mount sources do not overlap and avoid protected trees, credential stores and home directories",
-			"agent.workdir is inside /var/lib/agentgate/workspace, /tmp or /var/lib/agentgate/mounts/<a spec mount>",
+			"agent.workdir is inside /var/lib/agentgate/workspace or /var/lib/agentgate/mounts/<a spec mount>",
+			"agent.command starts with a program name or absolute path. Arguments and environment together use at most 16384 bytes.",
 			"a secret expose.env is not also set in agent.env",
 			"access.inline passes the full agentgate.poc.v2 validator",
 			"target, profile version and secrets exist; a read-write mount needs the target capability live-mounts and a snapshot mount needs snapshot-mounts",

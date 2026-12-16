@@ -102,7 +102,7 @@ export function rows(doc: PolicyDocument): Row[] {
   if (web.length) for (const n of web) push("Network", EXPLAIN.web, `${webLabel(n)} to any public IPv4 address`);
   else push("Network", EXPLAIN.noWeb, "none");
   if (doc.dns?.resolvers?.length) push("Network", EXPLAIN.dns, doc.dns.resolvers.join(", "));
-  if (doc.taskboard?.address) push("Network", EXPLAIN.taskboard, `${doc.taskboard.address}:${doc.taskboard.port}`);
+  if (doc.taskboard?.address) push("Network", EXPLAIN.taskboard, boardLabel(doc.taskboard));
   push("Network", EXPLAIN.defaultDeny, `default ${doc.default || "deny"}, IPv6 ${doc.ipv6 || "deny"}`);
   const fs = doc.filesystem;
   if (!fs) {
@@ -168,7 +168,7 @@ export function diffDocuments(a: PolicyDocument | undefined, b: PolicyDocument):
   scalarDiff(out, "Network", "IPv6", a?.ipv6, b.ipv6);
   listDiff(out, "Network", "public web", webOf(a).map(webLabel), webOf(b).map(webLabel));
   listDiff(out, "Network", "DNS resolvers", a?.dns?.resolvers, b.dns?.resolvers);
-  scalarDiff(out, "Network", "task board", a?.taskboard && `${a.taskboard.address}:${a.taskboard.port}`, b.taskboard && `${b.taskboard.address}:${b.taskboard.port}`);
+  scalarDiff(out, "Network", "task board", a?.taskboard && boardLabel(a.taskboard), b.taskboard && boardLabel(b.taskboard));
   const fa = a?.filesystem;
   const fb = b.filesystem;
   scalarDiff(out, "Files", "workspace", fa?.workspace, fb?.workspace);
@@ -184,6 +184,10 @@ export function diffDocuments(a: PolicyDocument | undefined, b: PolicyDocument):
 }
 
 // ---- typed edits -------------------------------------------------------------
+
+function boardLabel(board: PolicyDocument["taskboard"]) {
+  return `${board.address}:${board.port} · task ${board.task_id}`;
+}
 
 export function describeEdit(e: GrantEdit): { text: string; risk: Risk } {
   const v = e.values || [];
@@ -203,6 +207,8 @@ export function describeEdit(e: GrantEdit): { text: string; risk: Risk } {
       return { text: `Remove public web ${(v.length ? v : ["all"]).join(", ")}.`, risk: "protective" };
     case "dns":
       return { text: `Replace the DNS resolvers with ${v.join(", ")}.`, risk: "medium" };
+    case "taskboard":
+      return { text: `Allow private TCP access to ${one}:${v[1]} for task ${v[2]}. This replaces the saved task board.`, risk: "high" };
     case "signal":
       return { text: `Allow the signals ${v.join(", ")} within the agent's own process tree.`, risk: "low" };
     case "anon-exec":
@@ -258,6 +264,15 @@ export function editIssue(e: GrantEdit): string | undefined {
     case "exec":
     case "deny":
       return v.length !== 1 ? "Enter one path." : containerPathIssue(v[0]);
+    case "taskboard": {
+      const ip = v[0]?.split(".") ?? [];
+      if (v.length !== 3 || ip.length !== 4 || ip.some(part => !/^(0|[1-9]\d{0,2})$/.test(part) || Number(part) > 255) ||
+          !(ip[0] === "10" || (ip[0] === "172" && +ip[1] >= 16 && +ip[1] <= 31) || (ip[0] === "192" && ip[1] === "168")))
+        return "Use the target’s private IPv4 address in 10/8, 172.16/12 or 192.168/16.";
+      if (!/^[1-9]\d*$/.test(v[1]) || Number(v[1]) > 65535) return "Enter a TCP port from 1 to 65535.";
+      if (!/^[1-9]\d*$/.test(v[2]) || !Number.isSafeInteger(Number(v[2]))) return "Enter a task ID from 1 to 9007199254740991.";
+      return undefined;
+    }
     case "dns":
       if (v.length < 1 || v.length > 3) return "Enter one to three IPv4 resolvers.";
       return v.find((ip) => !/^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(ip)) ? "A resolver is a public IPv4 address such as 1.1.1.1." : undefined;

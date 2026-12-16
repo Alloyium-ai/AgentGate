@@ -201,7 +201,7 @@ var (
 	// (CheckMountSource also bounds it to 4096 bytes).
 	BindSourcePattern = regexp.MustCompile(`^/[A-Za-z0-9._@+/-]+$`)
 	// ImagePattern requires an immutable digest reference.
-	ImagePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]{0,199}(:[A-Za-z0-9._-]{1,64})?@sha256:[a-f0-9]{64}$`)
+	ImagePattern = regexp.MustCompile(`^([a-z0-9][a-z0-9.-]{0,127}:([1-9][0-9]{0,4})/)?[a-z0-9][a-z0-9._/-]{0,199}(:[A-Za-z0-9_][A-Za-z0-9._-]{0,63})?@sha256:[a-f0-9]{64}$`)
 	// UpstreamPattern is an exact lowercase DNS host name, optionally with a port.
 	UpstreamPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(:[0-9]{1,5})?$`)
 	// HeaderPattern is an HTTP header name.
@@ -209,6 +209,20 @@ var (
 	envPattern    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 	reasonPattern = regexp.MustCompile(`^[a-z0-9_.:-]{1,64}$`)
 )
+
+// ValidImageReference permits a registry port and optional tag only in a
+// digest-pinned reference. Keep the same limit as the public launch schema.
+func ValidImageReference(image string) bool {
+	if len(image) > 300 {
+		return false
+	}
+	match := ImagePattern.FindStringSubmatch(image)
+	if match == nil {
+		return false
+	}
+	port := match[2]
+	return len(port) < 5 || port <= "65535"
+}
 
 func knownJobType(t string) bool {
 	for _, v := range JobTypes {
@@ -270,7 +284,7 @@ func (j Job) decode() (any, error) {
 			return nil, errors.New("hostproto: provision needs an explicit image list and a reason code")
 		}
 		for _, image := range p.Images {
-			if !ImagePattern.MatchString(image) {
+			if !ValidImageReference(image) {
 				return nil, errors.New("hostproto: provision image is not digest pinned")
 			}
 		}

@@ -121,6 +121,20 @@ class InputTest(unittest.TestCase):
         value['spec']['agent']['command'] = ['python3'] + ['y' * 4000] * 5
         self.refuse(value, 'exceed')
 
+    def test_pinned_image_reference_matches_host_protocol(self):
+        digest = '@sha256:' + 'a' * 64
+        value = job()
+        for name in ('127.0.0.1:65535/team/image:tag', 'localhost:1/image', 'registry.example:5000/a',
+                     'team/' + 'a' * 151):
+            value['spec']['agent']['image'] = name + digest
+            self.assertEqual(check_job(raw(value), CAPS)['image'], name + digest)
+            value['spec']['agent']['image'] = name
+            self.refuse(value, 'immutable digest')
+        for name in ('registry:0/test', 'registry:65536/test', 'registry:5000//x', 'user@registry/x',
+                     'https://registry/x', 'registry:5000/' + 'a' * 195 + ':' + 'b' * 64):
+            value['spec']['agent']['image'] = name + digest
+            self.refuse(value, 'immutable digest')
+
     def test_secret_and_reserved_environment_names(self):
         for name in ('API_KEY', 'GITHUB_TOKEN', 'AWS_SECRET', 'DB_PASSWORD', 'my_password_file', 'SSH_PRIVATE_KEY',
                      'KEY', 'token', 'PATH', 'LD_PRELOAD', 'ld_library_path', 'AGENTGATE_X', 'BASH_ENV', 'IFS',

@@ -31,6 +31,57 @@ the path buffer. The corrected implementation bounds the full-width offset passe
 hooks in the load check when changing the compiler or kernel. Program acceptance alone says nothing about the decisions
 made for a workload. Protocol v1 keeps `kernel_verified` false.
 
+### Guarded Docker launch
+
+The same disposable guest built the diagnostic artifacts, coding target and taskboard bridge from
+`5f6f3efca201543590d8c958ddcbcb68410c6fc2` using the repository Dockerfiles. A fresh instance ran the
+[full verification kit](../poc/ssh-diagnostic/README.md#verify-the-guest-kernel) in 13 seconds.
+
+| Stage | Observed result |
+| --- | --- |
+| Preflight and load | All 6 network, 20 filesystem and 3 process programs loaded. |
+| Deny precedence | The control policy validated. The validator refused a more specific allowance inside an explicit deny. |
+| Guarded launch | All 33 checks passed. The command exited 0. The receipt recorded complete evidence, an empty domain and released enforcement. |
+| Host evidence | All eight required host denials matched. The fixture's ELF header was readable and its execution returned EPERM with an execute denial at the exact path. |
+| Accounting | 918 filesystem and 2 process decisions, zero lost or dropped events. The guest had no probe network, target, guard links or pins left after cleanup. |
+
+The check used a writable fixture bind, a private TCP listener in place of the credential broker and a synthetic
+secret canary. It covers one operating system, kernel, CPU architecture and launch profile. It cannot establish
+production trust, verify an upstream credential exchange or qualify a different host.
+
+A repeat on `115f0a1adeadc02721a2fd74196397ec299bbc07` rebuilt all three images and ran the kit on
+a fresh instance in nine seconds. All 29 programs loaded, all 33 checks passed and all eight host denials
+matched. The receipt recorded 918 filesystem and two process decisions with no lost or dropped events.
+
+### Control plane and host daemon
+
+At `5f6f3efca201543590d8c958ddcbcb68410c6fc2` the guest built the binaries with `make agentgate`, ran
+`deploy/install.sh --from build`, started Community and Caddy with `agentgate up --skip-host`, installed
+the Docker host daemon under systemd and approved its enrollment key. The operator created a Python profile
+with a read-only repository mount. A separate local approver authorized the command. The CLI streamed
+`12` from `python3 -c 'print(6+6)'`. The receipt recorded exit 0, complete evidence, an empty domain,
+released enforcement and zero dropped events. The guest retained no BPF pins or LSM programs after the run.
+
+The first launch stopped during setup because the preset named a different task board from the isolated
+bridge. A second instance matched the preset and succeeded. Use **Access profiles → Change access → Network**
+to match the target's private address, TCP port and task ID before launching.
+
+The guest used a minimal Ubuntu image containing the built Community binary and a placeholder index,
+a local digest-pinned target and no credentials broker. Browser tests exercise the web build separately.
+The walkthrough with the release control image and a live upstream remains unverified.
+
+### SSH transport
+
+With a pinned host key and ephemeral command key on guest loopback, Python printed `12` and the taskboard
+bridge returned a synthetic task. On the first `exit 7` check Docker exceeded the gateway's five-second
+removal timeout. The gateway correctly reported incomplete cleanup and returned 1. Three retries returned 7.
+The follow-up gives Docker up to 15 seconds after the domain kill and checks a failed second removal against
+an independent inspection. The command lifetime stays capped at 25 seconds.
+
+On the fresh `115f0a1` instance all 33 SSH commands returned their expected results. Each round ran
+Python, read the synthetic task through the Unix socket and checked exit 7. Five rounds ran on an idle guest
+and six under CPU load. No cleanup error recurred. This sample cannot rule out rare timeouts.
+
 ## Historical scope
 
 Engineering notes dated 14 October 2026 reported local login, role, policy, restart and restore checks.

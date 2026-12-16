@@ -10,15 +10,15 @@
 export const SPEC_VERSION = "agentgate.launch.v1";
 export const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const MOUNT_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
-export const IMAGE_PATTERN = /^[a-z0-9][a-z0-9._/-]{0,199}(:[A-Za-z0-9._-]{1,64})?@sha256:[a-f0-9]{64}$/;
+export const IMAGE_PATTERN = /^([a-z0-9][a-z0-9.-]{0,127}:([1-9][0-9]{0,4})\/)?[a-z0-9][a-z0-9._/-]{0,199}(:[A-Za-z0-9_][A-Za-z0-9._-]{0,63})?@sha256:[a-f0-9]{64}$/;
 export const BIND_SOURCE_PATTERN = /^\/[A-Za-z0-9._@+/-]+$/;
-export const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+export const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 // The source text of secretEnvPattern and reservedEnvPattern in
 // internal/control/prov_launchspec.go, without Go's (?i) prefix. The unit
 // tests read the Go file and fail if they drift.
 export const SECRET_ENV_SOURCE =
-  "(^(KEY|TOKEN|SECRET|PAT)$|_(KEY|PAT|AUTH)$|PASSWORD|PASSWD|SECRET|TOKEN|APIKEY|API_KEY|PRIVATE_KEY|CREDENTIAL|AUTHORIZATION|COOKIE)";
-export const RESERVED_ENV_SOURCE = "^(LD_|AGENTGATE_|DYLD_)";
+  "(^(KEY|TOKEN|SECRET|PAT)$|_(KEY|PAT|AUTH)$|KEY$|PASSWORD|PASSWD|SECRET|TOKEN|APIKEY|API_KEY|PRIVATE_KEY|CREDENTIAL|AUTHORIZATION|COOKIE)";
+export const RESERVED_ENV_SOURCE = "^(LD_|AGENTGATE_|DYLD_|(PATH|IFS|ENV|BASH_ENV|SHELLOPTS|PS4)$)";
 const SECRET_ENV = new RegExp(SECRET_ENV_SOURCE, "i");
 const RESERVED_ENV = new RegExp(RESERVED_ENV_SOURCE, "i");
 // ProtectedMountTrees and secretComponents in internal/hostproto/jobs.go.
@@ -41,11 +41,10 @@ export const LIFETIME = {
 export const DEFAULT_WORKDIR = "/var/lib/agentgate/workspace";
 export const MOUNT_ROOT = "/var/lib/agentgate/mounts";
 export const LIMITS = {
-  commandArgs: 128,
-  commandBytes: 32 << 10,
+  commandArgs: 64,
+  commandBytes: 16 << 10,
   argBytes: 4096,
   envEntries: 64,
-  envBytes: 32 << 10,
   envValueBytes: 4096,
   mounts: 8,
   secrets: 8,
@@ -124,7 +123,7 @@ export const reservedEnv = (name: string) => RESERVED_ENV.test(name);
 export function envNameIssue(name: string): string | undefined {
   if (!ENV_NAME_PATTERN.test(name)) return `${name || "(empty)"} is not a valid variable name (letters, digits and _; not starting with a digit).`;
   if (secretLikeEnv(name)) return `${name} looks like a credential. Put secrets in the brokered secrets list; the agent then sees only the broker address.`;
-  if (reservedEnv(name)) return `${name} is reserved (LD_*, DYLD_* and AGENTGATE_* control how programs load or belong to the runtime).`;
+  if (reservedEnv(name)) return `${name} is reserved by the runtime.`;
   return undefined;
 }
 
@@ -161,15 +160,22 @@ export function buildSpec(form: LaunchForm): { spec: LaunchSpec; issues: Issue[]
     const l = lifetimeIssue(form.mode, form.lifetime_seconds);
     if (l) add("lifetime_seconds", l);
   }
-  if (!IMAGE_PATTERN.test(form.image)) add("image", "Use an immutable image digest: name[:tag]@sha256:<64 lowercase hex>.");
-  if (form.mode === "oneshot" && form.command.length === 0) add("command", "A one-shot launch needs a command.");
-  if (form.command.length > LIMITS.commandArgs) add("command", "A command has at most 128 arguments.");
+  const image = form.image.length <= 300 && IMAGE_PATTERN.exec(form.image);
+  if (!image || image[0] !== form.image || Number(image[2] || 0) > 65535)
+    add("image", "Use an immutable image digest such as registry.example:5000/team/agent@sha256:<64 lowercase hex>.");
+  const program = form.command[0];
+  if (!program) add("command", "Enter a command for this launch.");
+  else if (!/^[A-Za-z0-9._+/-]{1,255}$/.test(program) || program.startsWith("-") || program.endsWith("/") ||
+    program.split("/").includes("..") || (program.includes("/") && !program.startsWith("/")))
+    add("command", "Start with a program name or an absolute path on its own line.");
+  if (form.command.length > LIMITS.commandArgs) add("command", "A command has at most 64 arguments.");
   let total = 0;
   for (const arg of form.command) {
     total += bytes(arg);
-    if (bytes(arg) > LIMITS.argBytes || arg.includes("\0")) add("command", "Each argument is at most 4096 bytes without NUL characters.");
+    if (!arg || bytes(arg) > LIMITS.argBytes || arg.includes("\0")) add("command", "Use nonempty arguments of at most 4096 bytes without NUL characters.");
   }
-  if (total > LIMITS.commandBytes) add("command", "The command is at most 32 KiB.");
+  const commandBytes = total;
+  if (commandBytes > LIMITS.commandBytes) add("command", "The command is at most 16 KiB.");
   const env: Record<string, string> = {};
   if (form.env.length > LIMITS.envEntries) add("env", "At most 64 environment variables.");
   total = 0;
@@ -181,7 +187,7 @@ export function buildSpec(form: LaunchForm): { spec: LaunchSpec; issues: Issue[]
     total += bytes(e.name) + bytes(e.value);
     env[e.name] = e.value;
   });
-  if (total > LIMITS.envBytes) add("env", "The environment is at most 32 KiB.");
+  if (total && commandBytes + total > LIMITS.commandBytes) add("env", "The command and environment together are limited to 16 KiB.");
   if (form.mounts.length > LIMITS.mounts) add("mounts", "At most 8 host folders.");
   const mountNames = new Set<string>();
   form.mounts.forEach((m, i) => {
@@ -195,10 +201,10 @@ export function buildSpec(form: LaunchForm): { spec: LaunchSpec; issues: Issue[]
   });
   const workdir = form.workdir.trim();
   if (workdir) {
-    if (workdir[0] !== "/" || cleanPath(workdir) !== workdir || workdir === "/" || bytes(workdir) > LIMITS.workdirBytes || /[\0\n]/.test(workdir))
+    if (workdir[0] !== "/" || cleanPath(workdir) !== workdir || workdir === "/" || bytes(workdir) > LIMITS.workdirBytes || !/^\/[A-Za-z0-9._/-]+$/.test(workdir))
       add("workdir", "The working directory is a canonical absolute path of at most 160 bytes.");
-    else if (!within(DEFAULT_WORKDIR, workdir) && !within("/tmp", workdir) && !form.mounts.some((m) => within(`${MOUNT_ROOT}/${m.name}`, workdir)))
-      add("workdir", `The working directory must be inside ${DEFAULT_WORKDIR}, /tmp or ${MOUNT_ROOT}/<a mount name>.`);
+    else if (!within(DEFAULT_WORKDIR, workdir) && !form.mounts.some((m) => within(`${MOUNT_ROOT}/${m.name}`, workdir)))
+      add("workdir", `The working directory must be inside ${DEFAULT_WORKDIR} or ${MOUNT_ROOT}/<a mount name>.`);
   }
   let access: LaunchSpec["access"];
   if (form.access.kind === "profile") {

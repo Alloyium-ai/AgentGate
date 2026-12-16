@@ -88,7 +88,7 @@ func (b *BrokerConfig) pool() netip.Prefix {
 }
 
 func (b *BrokerConfig) validate() error {
-	if !hostproto.ImagePattern.MatchString(b.Image) {
+	if !hostproto.ValidImageReference(b.Image) {
 		return errors.New("hostd: broker.image must be a digest-pinned image reference (name@sha256:<hex>)")
 	}
 	if b.UID < 1 || b.UID > 1<<31-2 || b.GID < 1 || b.GID > 1<<31-2 {

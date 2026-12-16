@@ -202,8 +202,26 @@ try {
     JSON.parse(await readFile(await (await download).path(), "utf8")),
     JSON.parse(await readFile(fixture, "utf8")),
   );
+  await field("Private IPv4 address").fill("8.8.8.8");
+  assert(await button("Stage task board").isDisabled());
+  await field("Private IPv4 address").fill("172.17.0.1");
+  await field("TCP port").fill("18080");
+  await field("Task ID").fill("2");
+  await button("Stage task board").click();
+  await field("Reason").fill("Match the target bridge");
+  await button("Preview (dry run)").click();
+  await page.locator(".preview").getByText("172.17.0.1:18080 · task 2").waitFor();
+  await button("Test staged changes").click();
+  await field("IP address").fill("172.17.0.1");
+  await field("Port").fill("18080");
+  await button("Compare results").click();
+  await dialog.getByText("taskboard-exact", { exact: true }).waitFor();
+  assert.deepEqual(await dialog.locator(".access-decision .badge").allTextContents(), ["Denied", "Allowed"]);
+  await button("Close dialog").click();
+  await button("Unstage change 1").click();
+  assert.equal(await field("Private IPv4 address").inputValue(), "10.10.10.10");
   await button("Stage deny http").click();
-  await field("Reason").fill("Require encrypted web access");
+  await page.getByRole("textbox", { name: "Reason", exact: true }).fill("Require encrypted web access");
   await button("Preview (dry run)").click();
   await page.locator(".preview").waitFor();
   await button("Test staged changes").click();

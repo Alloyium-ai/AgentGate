@@ -1100,6 +1100,7 @@ try {
     await page.getByLabel("Launch name").fill("short-lived");
     await pick("Target").selectOption("build-host");
     await page.getByLabel("Image (immutable digest)").fill("agentgate-coding@sha256:" + "b".repeat(64));
+    await page.getByLabel("Command, one argument per line (no shell)").fill("agent");
     await pick("Profile").selectOption("python-dev");
     await pick("Version").selectOption("2");
     await page.getByRole("button", { name: "Review & plan" }).click();
@@ -1392,6 +1393,7 @@ try {
     await page.getByLabel("Launch name").fill("needs-bob");
     await pick("Target").selectOption("build-host");
     await page.getByLabel("Image (immutable digest)").fill("agentgate-coding@sha256:" + "d".repeat(64));
+    await page.getByLabel("Command, one argument per line (no shell)").fill("agent");
     await pick("Profile").selectOption("python-dev");
     await pick("Version").selectOption("2");
     await page.getByRole("button", { name: "Review & plan" }).click();

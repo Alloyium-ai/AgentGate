@@ -135,7 +135,7 @@ func TestLaunchWaitFollowsThroughApproval(t *testing.T) {
 	running := pending
 	running.State = "running"
 	h.api.reply("GET /api/v1/launches/{id}", 200, map[string]any{"launch": running, "jobs": []any{}})
-	r := h.run("", "launch", "--profile", "python-dev@3", "--image", imageRef, "--mode", "session", "--wait")
+	r := h.run("", "launch", "--profile", "python-dev@3", "--image", imageRef, "--mode", "session", "--wait", "--", "agent")
 	if r.code != 0 || strings.Count(r.stdout, "Waiting for approval") != 1 || !strings.Contains(r.stdout, "agentgate approve "+pending.ID) || !strings.Contains(r.stdout, "-> running") {
 		t.Fatalf("%v", r)
 	}
