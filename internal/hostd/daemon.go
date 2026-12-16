@@ -79,6 +79,7 @@ type Daemon struct {
 	degraded     string
 	rootsErr     string
 	workers      sync.WaitGroup
+	flushReady   chan struct{}
 }
 
 type activeLaunch struct {
@@ -143,7 +144,7 @@ func newDaemon(cfg Config, stateDir string, id Identity, keys Keys, service Serv
 	interval := time.Duration(id.PollSeconds) * time.Second
 	d := &Daemon{Config: cfg, StateDir: stateDir, Identity: id, Keys: keys, Service: service, Runtime: runtime,
 		Ledger: ledger, Outbox: outbox, Sequence: newSequence(stateDir), Now: now, Random: random, Log: logger,
-		jobKey: jobKey, active: map[string]*activeLaunch{}, pollInterval: clampInterval(interval),
+		jobKey: jobKey, active: map[string]*activeLaunch{}, pollInterval: clampInterval(interval), flushReady: make(chan struct{}, 1),
 		MountRootsFile: DefaultMountRootsFile, mountFS: systemMountFS()}
 	if cfg.Broker != nil {
 		d.Broker = &DockerBroker{}
@@ -426,6 +427,7 @@ func (d *Daemon) finishResult(jobID string, result hostproto.JobResult, message 
 	if _, err := d.Outbox.Append(jobID, hostproto.Event{TimeMS: d.Now().UnixMilli(), Kind: hostproto.EventResult, Result: &result}, false); err != nil {
 		d.logf("job %s: result not queued: %v", jobID, err)
 	}
+	d.notifyUpload()
 }
 
 // reasonCode turns any text into the protocol's short reason form.
@@ -581,12 +583,31 @@ func (d *Daemon) Run(ctx context.Context) error {
 		if err := d.Outbox.Compact(); err != nil {
 			d.logf("outbox compaction: %v", err)
 		}
-		select {
-		case <-ctx.Done():
-			d.shutdown()
-			return ctx.Err()
-		case <-time.After(d.nextInterval()):
+		// Upload guard decisions and transitions promptly without increasing
+		// heartbeat traffic or allowing the worker to block on the service.
+		timer := time.NewTimer(d.nextInterval())
+	wait:
+		for {
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				d.shutdown()
+				return ctx.Err()
+			case <-timer.C:
+				break wait
+			case <-d.flushReady:
+				if err := d.FlushOutbox(ctx); err != nil {
+					d.logf("event upload pending: %v", err)
+				}
+			}
 		}
+	}
+}
+
+func (d *Daemon) notifyUpload() {
+	select {
+	case d.flushReady <- struct{}{}:
+	default:
 	}
 }
 

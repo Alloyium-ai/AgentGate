@@ -191,7 +191,7 @@ func loadHostObject(path string, enlarge string) ([32]byte, *ebpf.Collection, er
 // attachHost installs both host-control policies before any LSM hook attaches,
 // so no instant exists where a hook sees a zero policy. The domain is empty:
 // the command joins only after the guard reports ready.
-func attachHost(document pocpolicy.Document, cgroup string, inode, deadline uint64, fsObject, processObject string) (_ *hostGuard, err error) {
+func attachHost(document pocpolicy.Document, cgroup string, inode, deadline uint64, fsObject, processObject string, feed *demoFeed) (_ *hostGuard, err error) {
 	host := &hostGuard{cgroup: cgroup, stopping: make(chan struct{})}
 	defer func() {
 		if err != nil {
@@ -269,7 +269,11 @@ func attachHost(document pocpolicy.Document, cgroup string, inode, deadline uint
 			return "", false, denial{}, err
 		}
 		name := fsOperationName(e.Operation)
-		return name, e.Allowed == 1, denial{Sequence: e.Sequence, PID: e.PID, Operation: name, Rule: e.Rule, Reason: e.Reason, Path: cString(e.Path[:])}, nil
+		d := denial{Sequence: e.Sequence, PID: e.PID, Operation: name, Rule: e.Rule, Reason: e.Reason, Path: cString(e.Path[:])}
+		if e.Domain == inode && e.Generation == 1 && e.Allowed <= 1 {
+			feed.file(d, e.Allowed == 1)
+		}
+		return name, e.Allowed == 1, d, nil
 	})
 	host.process = newEvidence(processObject, processDigest, processPlan.Digest(), processHooks, binary.Size(processrules.Event{}), func(raw []byte) (string, bool, denial, error) {
 		var e processrules.Event

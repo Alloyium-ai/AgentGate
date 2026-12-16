@@ -271,11 +271,17 @@ func run() (err error) {
 	}
 	defer reader.Close()
 	var network *networkTracker
+	var feed *demoFeed
+	if launch && os.Getenv("AGENTGATE_DEMO_FEED") == "1" {
+		feed = newDemoFeed(os.Stdout)
+		defer feed.close()
+	}
 	networkStop := make(chan struct{})
 	networkDone := make(chan struct{})
 	stopNetwork := sync.OnceFunc(func() { close(networkStop); <-networkDone })
 	if launch {
 		network = newNetworkTracker(stat.Ino, now)
+		network.feed = feed
 		go func() {
 			defer close(networkDone)
 			drainNetwork(func(deadline time.Time) ([]byte, error) {
@@ -308,7 +314,7 @@ func run() (err error) {
 		// The network links above must already be live: the filesystem plan lets
 		// socket I/O through only after the kernel reports them on this cgroup.
 		// No socket LSM guard is attached. Policies install before any hook attaches.
-		if host, err = attachHost(simple, cgroup, stat.Ino, deadline, os.Args[10], os.Args[11]); err != nil {
+		if host, err = attachHost(simple, cgroup, stat.Ino, deadline, os.Args[10], os.Args[11], feed); err != nil {
 			return err
 		}
 		defer host.close()

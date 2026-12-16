@@ -18,6 +18,7 @@ case "$host_controls" in
 0) ;;
 *) echo invalid_host_controls >&2; exit 2 ;;
 esac
+umask 077
 nohup "$poc/pilot-network-diagnostic" \
   "$diag/target.json" "$diag/policy-active.json" \
   "$component/network_policy.bpf.o" --network-policy - \

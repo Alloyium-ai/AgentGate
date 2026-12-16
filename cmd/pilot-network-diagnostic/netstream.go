@@ -49,6 +49,7 @@ type networkStream struct {
 // order: every sequence lies in 1..decisions and the count, sum and sum of
 // squares of the observed sequences equal those of 1..decisions exactly.
 type networkTracker struct {
+	feed               *demoFeed
 	mu                 sync.Mutex
 	domain, started    uint64
 	raw                hash.Hash
@@ -106,6 +107,7 @@ func (n *networkTracker) consume(raw []byte, now uint64) {
 		count.Denied++
 	}
 	n.stream.Hooks[name] = count
+	n.feed.network(e)
 	if len(n.events) < maxLaunchNetworkEvents {
 		n.events = append(n.events, e)
 	} else {

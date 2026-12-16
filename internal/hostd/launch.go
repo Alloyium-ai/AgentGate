@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +18,10 @@ import (
 	"alloyium.local/kernel-poc/internal/hostproto"
 	"alloyium.local/kernel-poc/internal/pocpolicy"
 )
+
+// Only guard events from the trusted launcher can create these signed
+// progress entries. An identical string in agent stdout stays a log line.
+var demoGuardLine = regexp.MustCompile(`^agentgate\.guard\.v1 ((read|write) (allow|deny) (/var/lib/agentgate/workspace/demo-(cases|results)\.json|/opt/agentgate/denied\.txt)|connect (allow|deny) 192\.0\.2\.1:443) [1-9][0-9]{0,19} [0-9]{1,10}$`)
 
 // Launch knobs passed to the launch runtime.
 const (
@@ -353,11 +358,17 @@ func (d *Daemon) superviseLaunch(ctx context.Context, job hostproto.Job, raw []b
 	var rejected *LauncherEvent
 	emit := func(event LauncherEvent) {
 		switch event.Event {
+		case "guard":
+			if demoGuardLine.MatchString(event.Data) {
+				d.progress(job.ID, event.Data)
+				d.notifyUpload()
+			}
 		case "state":
 			if event.State == "provisioning" || event.State == "running" || event.State == "stopping" {
 				if _, err := d.Outbox.Append(job.ID, hostproto.Event{TimeMS: d.Now().UnixMilli(), Kind: hostproto.EventState, State: event.State}, false); err != nil {
 					d.logf("launch %s: state event not queued: %v", job.LaunchID, err)
 				}
+				d.notifyUpload()
 			}
 		case "log":
 			if event.Stream != "stdout" && event.Stream != "stderr" {

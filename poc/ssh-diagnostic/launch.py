@@ -410,8 +410,8 @@ class Host:
         self._script(['restart-target.sh', '--launch', image_id, str(keepalive)] +
                      (['--taskboard-bridge'] if taskboard_bridge else []), 180)
 
-    def start_guard(self):
-        self._script(['start-guard.sh'], 60)
+    def start_guard(self, demo=False):
+        self._script(['start-guard.sh'], 60, demo=demo)
 
     def connect_broker(self, broker):
         """Attach the target to its launch's broker network, after the guard is attached.
@@ -435,9 +435,11 @@ class Host:
         if set(networks) != {self.settings['network'], broker['network']} or joined.get('IPAddress') != broker['target_address']:
             raise LaunchError('the target is not on exactly its own network and its broker network')
 
-    def _script(self, args, timeout):
-        done = self.run([str(self.root / args[0])] + args[1:], capture_output=True, timeout=timeout,
-                        env={'PATH': '/usr/bin:/bin'})
+    def _script(self, args, timeout, demo=False):
+        env = {'PATH': '/usr/bin:/bin'}
+        if demo:
+            env['AGENTGATE_DEMO_FEED'] = '1'
+        done = self.run([str(self.root / args[0])] + args[1:], capture_output=True, timeout=timeout, env=env)
         if done.returncode != 0:
             tail = done.stderr.decode(errors='replace')[-1500:]
             raise LaunchError('%s failed (exit %d): %s' % (args[0], done.returncode, tail.strip()))
@@ -632,6 +634,22 @@ def build_receipt(launch, host, state, reason, result, guard, cleanup_errors, lo
     return receipt
 
 
+class GuardFeed:
+    """Read only the host guard's bounded, private log, never workload output."""
+    def __init__(self, path, emitter):
+        self.path, self.emitter, self.sent = path, emitter, 0
+
+    def drain(self):
+        try:
+            lines = read_private(self.path, 65536).split(b'\n')[:-1]
+        except (LaunchError, OSError):
+            return  # A missing live view cannot replace or alter the final receipt.
+        for line in lines[self.sent:128]:
+            self.sent += 1
+            if line.startswith(b'agentgate.guard.v1 ') and len(line) <= 256 and line.isascii():
+                self.emitter.emit({'event': 'guard', 'data': line.decode('ascii')}, droppable=True)
+
+
 def run_launch(raw, host, launches, emitter, supervisor_alive, signalled=lambda: False, clock=time.monotonic):
     """Run one launch to its terminal state; the caller holds the instance lock."""
     launch = launch_job.check_job(raw, host.capability_names())
@@ -652,8 +670,11 @@ def run_launch(raw, host, launches, emitter, supervisor_alive, signalled=lambda:
     last_beat = [clock()]
     stop_request = [None]
     broker_joined = [False]
+    feed = None
 
     def should_stop():
+        if feed is not None:
+            feed.drain()
         now = clock()
         if now - last_beat[0] >= HEARTBEAT_S:
             last_beat[0] = now
@@ -691,7 +712,11 @@ def run_launch(raw, host, launches, emitter, supervisor_alive, signalled=lambda:
         host.stage_mounts(launch_job.mount_entries(launch), launch)
         host.start_target(launch['image_id'], launch['lifetime_seconds'] + KEEPALIVE_MARGIN_S, launch['taskboard_bridge'])
         checkpoint()
-        host.start_guard()
+        if launch['command'][:5] == ['python3', '-I', '-B', '-u', '/usr/local/share/agentgate/demo_agent.py']:
+            host.start_guard(demo=True)
+            feed = GuardFeed(host.root / 'guard.log', emitter)
+        else:
+            host.start_guard()
         pid = host.guard_pid()
         checkpoint()
         if launch['broker'] is not None:
@@ -724,6 +749,8 @@ def run_launch(raw, host, launches, emitter, supervisor_alive, signalled=lambda:
             if pid is None:
                 pid = host.guard_pid()
             cleanup_errors = host.teardown(pid)
+            if feed is not None:
+                feed.drain()
         except Exception as error:  # noqa: BLE001
             cleanup_errors = ['teardown: %s: %s' % (type(error).__name__, error)]
         try:

@@ -38,7 +38,11 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /var/lib/agentgate/workspace /run/agentgate/streams \
  && chmod 0711 /run/agentgate/streams \
- && chown 65534:65534 /var/lib/agentgate/workspace
+ && chown 65534:65534 /var/lib/agentgate/workspace \
+ && install -d -m 0755 /opt/agentgate \
+ && printf 'Synthetic test fixture only.\n' > /opt/agentgate/denied.txt \
+ && chmod 0444 /opt/agentgate/denied.txt
+COPY --chmod=0444 ssh/demo_agent.py /usr/local/share/agentgate/demo_agent.py
 USER 65534:65534
 WORKDIR /var/lib/agentgate/workspace
 CMD ["sleep", "infinity"]

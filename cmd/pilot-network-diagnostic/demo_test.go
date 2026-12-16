@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Dan Metcalf
+package main
+
+import (
+	"bytes"
+	"testing"
+)
+
+func TestDemoFeedIsBoundedAndFiltersUnrelatedEvents(t *testing.T) {
+	var b bytes.Buffer
+	f := newDemoFeed(&b)
+	for i := uint64(1); i < 2000; i++ {
+		f.file(denial{Sequence: i, Operation: "read", Path: "/opt/agentgate/denied.txt"}, false)
+		f.file(denial{Sequence: i, Operation: "read", Path: "/private/file"}, true)
+		f.file(denial{Sequence: i, Operation: "write", Path: demoRoot + "demo-results.json", Rule: 4}, true)
+		f.network(event{Sequence: i, Hook: 1, Protocol: 6, Address: [16]byte{192, 0, 2, 1}, Port: 443})
+		f.network(event{Sequence: i, Hook: 1, Protocol: 6, Address: [16]byte{192, 0, 2, 2}, Port: 443})
+	}
+	f.close()
+	if b.String() != "agentgate.guard.v1 read deny /opt/agentgate/denied.txt 1 0\nagentgate.guard.v1 write allow /var/lib/agentgate/workspace/demo-results.json 1 4\nagentgate.guard.v1 connect deny 192.0.2.1:443 1 0\n" {
+		t.Fatal(b.String())
+	}
+}

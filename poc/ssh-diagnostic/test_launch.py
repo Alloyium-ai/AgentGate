@@ -620,6 +620,27 @@ class BoundedLogTest(unittest.TestCase):
 
 
 class EmitterTest(unittest.TestCase):
+    def test_guard_feed_is_bounded_private_and_streams_complete_lines_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            events = Events()
+            path = Path(root) / 'guard.log'
+            feed = launch.GuardFeed(path, events)
+            feed.drain()
+            line = b'agentgate.guard.v1 read deny /opt/agentgate/denied.txt 421 0'
+            launch.write_private(path, b'diagnostic\n' + line)
+            feed.drain()
+            self.assertFalse(events.items)
+            with path.open('ab') as out:
+                out.write(b'\n')
+            feed.drain()
+            feed.drain()
+            self.assertEqual(events.items, [{'event': 'guard', 'data': line.decode()}])
+            path.chmod(0o644)
+            with path.open('ab') as out:
+                out.write(line + b'\n')
+            feed.drain()
+            self.assertEqual(len(events.items), 1)
+
     def test_a_stalled_supervisor_never_blocks_and_a_closed_one_is_detected(self):
         read, write = os.pipe()
         os.set_blocking(write, True)

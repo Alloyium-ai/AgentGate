@@ -25,6 +25,19 @@ import (
 	"alloyium.local/kernel-poc/internal/hostproto"
 )
 
+func TestDemoGuardProgressFormat(t *testing.T) {
+	for _, msg := range []string{"read deny /opt/agentgate/denied.txt 640 0", "connect deny 192.0.2.1:443 1 0", "write allow /var/lib/agentgate/workspace/demo-results.json 648 37"} {
+		if !demoGuardLine.MatchString("agentgate.guard.v1 " + msg) {
+			t.Fatal(msg)
+		}
+	}
+	for _, msg := range []string{"read allow /etc/passwd 1 0", "connect deny 127.0.0.1:443 1 0", "read deny /opt/agentgate/denied.txt 0 0", "read allow /opt/agentgate/denied.txt 2 1\nlog"} {
+		if demoGuardLine.MatchString("agentgate.guard.v1 " + msg) {
+			t.Fatal(msg)
+		}
+	}
+}
+
 const (
 	testTarget = "0123456789abcdef0123456789abcdef"
 	testLaunch = "fedcba9876543210fedcba9876543210"
