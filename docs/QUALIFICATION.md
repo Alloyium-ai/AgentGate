@@ -53,6 +53,10 @@ A repeat on `115f0a1adeadc02721a2fd74196397ec299bbc07` rebuilt all three images 
 a fresh instance in nine seconds. All 29 programs loaded, all 33 checks passed and all eight host denials
 matched. The receipt recorded 918 filesystem and two process decisions with no lost or dropped events.
 
+A second repeat rebuilt the diagnostic, target and bridge images from `55234b02fe9cedb330cea1b264d2b0d437d2ef4e`.
+On another fresh instance all four stages passed in 11 seconds. All 29 programs loaded, all 33 probes passed
+and all eight host denials matched. The receipt recorded the same decision counts, zero loss and clean teardown.
+
 ### Control plane and host daemon
 
 At `5f6f3efca201543590d8c958ddcbcb68410c6fc2` the guest built the binaries with `make agentgate`, ran
@@ -69,6 +73,14 @@ to match the target's private address, TCP port and task ID before launching.
 The guest used a minimal Ubuntu image containing the built Community binary and a placeholder index,
 a local digest-pinned target and no credentials broker. Browser tests exercise the web build separately.
 The walkthrough with the release control image and a live upstream remains unverified.
+
+The control plane, CLI and daemon at `55234b02fe9cedb330cea1b264d2b0d437d2ef4e` repeated the launch against
+the `115f0a1` instance with the original non-default bridge. The operator ran a `taskboard` grant as a dry run,
+applied it and confirmed the saved version 3 digest matched the preview. The plan named the changed endpoint and
+task ID. A different account approved it. Python printed `12` and the launch recorded exit 0, complete evidence,
+clean teardown and zero dropped events. The task board service needed no changes. The tester selected the
+instance in the idle daemon's configuration and restarted it before the test. The target used a local digest
+reference without a port. Registry references with a port have automated tests only.
 
 ### SSH transport
 

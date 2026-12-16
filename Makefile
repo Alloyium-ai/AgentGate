@@ -1,5 +1,14 @@
-.PHONY: all test agentgate FORCE
+.PHONY: all test agentgate policy-lab FORCE
 all: build/community build/agentgate-node build/enforce.bpf.o
+
+# Local evaluation only. Keep its assets separate from web/dist.
+policy-lab:
+	mkdir -p build/lab
+	CGO_ENABLED=0 go build -trimpath -o build/lab/ ./cmd/community ./cmd/agentgate
+	test -d web/node_modules || npm --prefix web ci --ignore-scripts
+	npm --prefix web run build -- --outDir ../build/lab/web
+	node web/qa/policy-lab.mjs
+
 build/community: FORCE
 	mkdir -p build
 	CGO_ENABLED=0 go build -trimpath -o $@ ./cmd/community

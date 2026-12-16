@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:ab854897ba108ef1cc20b2e58ae0df14bba764635ef6732544891810c2b5deb6",
-  "source_sha256": "ab854897ba108ef1cc20b2e58ae0df14bba764635ef6732544891810c2b5deb6",
+  "source_id": "agentgate-community-sha256:edd1a4895bca6e641ae943781dd97ddd2b0dad208ba9f883142b7047b30e03f3",
+  "source_sha256": "edd1a4895bca6e641ae943781dd97ddd2b0dad208ba9f883142b7047b30e03f3",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -268,8 +268,8 @@
     },
     {
       "path": "COMPONENT-LICENSES.json",
-      "bytes": 114246,
-      "sha256": "2080d1642253739164e08f8ef731e375bde216cf10b7936ffb6d03fcfaf855c2"
+      "bytes": 114452,
+      "sha256": "8f84802c07375c8a74c6325ceb7b5bede697f4093998a6c7fe7d82d7e6c66cdb"
     },
     {
       "path": "compose.yaml",
@@ -338,8 +338,8 @@
     },
     {
       "path": "docs/DEVELOPMENT.md",
-      "bytes": 5750,
-      "sha256": "4ae59be93217221d927a96a9fa7770830eeedff151f388fe9525ed467ae6b206"
+      "bytes": 6898,
+      "sha256": "7c3d2e5cf74569674e05f5e7b15e89eed326696b7fcc8591d0f576eb1956a726"
     },
     {
       "path": "docs/ENTERPRISE.md",
@@ -378,8 +378,8 @@
     },
     {
       "path": "docs/QUALIFICATION.md",
-      "bytes": 9905,
-      "sha256": "bcc3a2e0cda25fd0b279119d2a52efc7ce4decb6208539742daa28241d01cc29"
+      "bytes": 10989,
+      "sha256": "74679bb81f890261bae0511221966758e0e6b5301c4f46e425c85f4bcaa80acb"
     },
     {
       "path": "docs/UI.md",
@@ -4033,8 +4033,8 @@
     },
     {
       "path": "Makefile",
-      "bytes": 2231,
-      "sha256": "98f631c384caf5d06cd84466939eea3f825320469ad1b78bfaeaaec1cbaee9e9"
+      "bytes": 2572,
+      "sha256": "21c5c1eb48769f3d4f4ca62cfd36851fa736faca30579820dc1dba1ad31c2aa1"
     },
     {
       "path": "poc/ssh-diagnostic/appliance_build.py",
@@ -4258,8 +4258,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 11988,
-      "sha256": "bcfaaddce3771a2bd0693aaf0bd4ae024de31bec4f5e14a58783ab457e1fec86"
+      "bytes": 12479,
+      "sha256": "29d48a5cdb78bd61db1e970228d917aa48e49702176e5c112a28dcdbb06509eb"
     },
     {
       "path": "settings.json",
@@ -4373,8 +4373,8 @@
     },
     {
       "path": "web/qa/community.mjs",
-      "bytes": 18672,
-      "sha256": "81e30a192684781061612ffe791b716bac8c2205205f688a8469b9226c45ac4d"
+      "bytes": 15928,
+      "sha256": "074655424ea664ea3e070f3ec5aa40876039bf900b26af2b0f18d25b3b535f00"
     },
     {
       "path": "web/qa/fixtures/api/change-event.json",
@@ -4555,6 +4555,16 @@
       "path": "web/qa/load-ts.mjs",
       "bytes": 1520,
       "sha256": "6c7b9ef5dec3284f9fe097a3403753c38ddf341fae2d97f5ddfd66e351503ff2"
+    },
+    {
+      "path": "web/qa/loopback.mjs",
+      "bytes": 4426,
+      "sha256": "1e59070fc9f6a5bf2b41673fa3db202084b4c9027ea8f370ed184ceedfca1efa"
+    },
+    {
+      "path": "web/qa/policy-lab.mjs",
+      "bytes": 2447,
+      "sha256": "677a3736b36b9a5ed71744018cc8956fd7766dbfb057057213c52a8addd614bb"
     },
     {
       "path": "web/qa/policy-schema.node.mjs",
@@ -5116,7 +5126,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "945fa66c77ddbf043fac8221205fb501462ac63921d22a425f7398dbcbaebdc6"
+      "sha256": "b7d2bfd77198381cffd41e9f8d7782cc0987d4cf01e977ac3a6f806b28cd78e1"
     }
   ]
 }

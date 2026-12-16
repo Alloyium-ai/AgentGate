@@ -6,16 +6,12 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes, X509Certificate } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import http from "node:http";
-import https from "node:https";
-import net from "node:net";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
+import { localCommunity } from "./loopback.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const binary = resolve(process.env.QA_COMMUNITY || join(root, "build/community"));
@@ -23,74 +19,19 @@ const issuerBinary = resolve(process.env.QA_ISSUER || join(root, "build/browser-
 const output = process.env.QA_OUTPUT;
 assert(output, "Set QA_OUTPUT to an owned artifact directory.");
 await mkdir(output, { recursive: true });
-const base = await mkdtemp(join(tmpdir(), "agentgate-ui-"));
-const env = {
-  ...process.env,
-  AGENTGATE_STATE_DIR: join(base, "state"),
-  AGENTGATE_TRUST_DIR: join(base, "trust"),
-  AGENTGATE_WEB_DIR: resolve(process.env.QA_WEB_DIR || join(root, "web/dist")),
-};
-const host = "127.0.0.1";
-const listen = async (server) => {
-  server.listen(0, host);
-  await once(server, "listening");
-  return server.address().port;
-};
-let front, child, browser, page, issuer;
-const stop = async () => {
-  if (child?.pid && child.exitCode === null && child.signalCode === null) {
-    const ended = once(child, "exit");
-    child.kill();
-    await ended;
-  }
-};
+let browser, page, issuer;
+const lab = await localCommunity({
+  binary,
+  web: resolve(process.env.QA_WEB_DIR || join(root, "web/dist")),
+});
+const { base, env, origin, certificate, settings, initial, password, stop, start } = lab;
 const pinKey = (cert) =>
   createHash("sha256")
     .update(new X509Certificate(cert).publicKey.export({ format: "der", type: "spki" }))
     .digest("base64");
-const password = randomBytes(24).toString("base64url");
 const errors = [];
 try {
-  const key = join(base, "key"),
-    cert = join(base, "cert");
-  execFileSync(
-    "openssl",
-    [
-      "req",
-      "-x509",
-      "-newkey",
-      "rsa:2048",
-      "-nodes",
-      "-keyout",
-      key,
-      "-out",
-      cert,
-      "-subj",
-      "/CN=localhost",
-      "-addext",
-      "subjectAltName=IP:" + host,
-      "-days",
-      "1",
-    ],
-    { stdio: "ignore" },
-  );
-  const certificate = await readFile(cert);
   const pin = pinKey(certificate);
-  const reserve = net.createServer();
-  const port = await listen(reserve);
-  front = https.createServer({ key: await readFile(key), cert: certificate }, (req, res) => {
-    const upstream = http.request({ host, port, method: req.method, path: req.url, headers: req.headers }, (r) => {
-      res.writeHead(r.statusCode, r.headers);
-      r.pipe(res);
-    });
-    upstream.on("error", () => {
-      res.writeHead(502);
-      res.end();
-    });
-    res.on("close", () => upstream.destroy());
-    req.pipe(upstream);
-  });
-  const origin = "https://" + host + ":" + (await listen(front));
   issuer = spawn(issuerBinary, [new URL(origin).port], { stdio: ["pipe", "pipe", "inherit"] });
   const lines = createInterface({ input: issuer.stdout });
   const [line] = await Promise.race([
@@ -101,40 +42,6 @@ try {
   ]);
   const provider = JSON.parse(line);
   lines.close();
-  const settings = join(base, "settings.json");
-  await writeFile(
-    settings,
-    JSON.stringify({
-      schema: "agentgate.community.settings.v1",
-      public_url: origin,
-      listen: host + ":" + port,
-      session_seconds: 1800,
-      auth_mode: "local",
-      group_roles: {},
-    }),
-  );
-  const initial = JSON.parse(execFileSync(binary, ["init", settings], { env }));
-  execFileSync(binary, ["first-admin"], {
-    env,
-    input: JSON.stringify({ username: "operator", name: "Alex Morgan", password }),
-  });
-  reserve.close();
-  const start = async () => {
-    child = spawn(binary, ["serve"], { env, stdio: ["ignore", "ignore", "inherit"] });
-    for (let n = 0; n < 100; n++) {
-      if (child.exitCode !== null) throw Error("Community exited during startup");
-      if (
-        await fetch("http://" + host + ":" + port + "/healthz").then(
-          (r) => r.ok,
-          () => false,
-        )
-      )
-        return;
-      await sleep(100);
-    }
-    throw Error("Community did not become healthy");
-  };
-  await start();
   browser = await chromium.launch({
     executablePath: process.env.QA_CHROMIUM || undefined,
     args: ["--ignore-certificate-errors-spki-list=" + pin + "," + pinKey(provider.cert)],
@@ -410,8 +317,6 @@ try {
   throw error;
 } finally {
   await browser?.close();
-  await stop();
   issuer?.stdin.end();
-  front?.close();
-  await rm(base, { recursive: true, force: true });
+  await lab.close();
 }

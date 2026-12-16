@@ -4,7 +4,18 @@ AgentGate lets a team define what a coding agent may reach, review a launch and 
 
 ## Start in the browser
 
-Use the [control plane setup](poc/ssh-diagnostic/README.md#quickstart-provision-grant-launch-control-plane) to run Community, then sign in at the configured HTTPS origin. The [browser integration test](docs/DEVELOPMENT.md#browser-integration-test) exercises the UI and real service locally without enrolling a host.
+To try the policy editor on Linux with Go 1.26, Node 24, npm, Make and OpenSSL, run this in a private terminal at the repository root.
+
+```sh
+make policy-lab
+```
+
+Open [**https://127.0.0.1:19443**](https://127.0.0.1:19443/#/profiles/build-agent) on the same machine.
+Compare the temporary certificate fingerprint with the terminal, then sign in as `operator` with the printed password.
+The sample **build-agent** profile is ready to [test and edit](docs/UI.md#test-a-rule-before-saving).
+Export your JSON before pressing Ctrl+C. The [local lab](docs/DEVELOPMENT.md#local-policy-lab) discards its state on shutdown.
+
+For persistent state and real targets, use the [control plane setup](poc/ssh-diagnostic/README.md#quickstart-provision-grant-launch-control-plane) and sign in at the configured HTTPS origin.
 
 | Goal | Where to start |
 | --- | --- |

@@ -4797,6 +4797,16 @@
       "path": "web/src/test-access.tsx",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "web/qa/loopback.mjs",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/qa/policy-lab.mjs",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

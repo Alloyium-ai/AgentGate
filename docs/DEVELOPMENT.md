@@ -27,6 +27,22 @@ The full policy and provisioning suites use local API fixtures. They perform no 
 A source-only export uses `docker build --target runtime .` before inventory generation.
 The published preview already includes its inventory; `docker build .` packages that inventory and retains dependency notices.
 
+## Local policy lab
+
+Run `make policy-lab` from the repository root in a private terminal on Linux. It needs Go 1.26, Make, Node 24,
+npm and OpenSSL. The first build downloads dependencies. If an existing `web/node_modules` is out of date,
+run `npm --prefix web ci --ignore-scripts` to reinstall the locked dependencies.
+
+Open [the sample profile](https://127.0.0.1:19443/#/profiles/build-agent) on the same machine.
+The lab uses a self-signed certificate. Compare its SHA-256 fingerprint with the terminal before entering the
+temporary password. Only continue if they match. The lab makes no changes to the system trust store.
+
+The HTTPS front uses port `19443`. Community uses a free port behind it. Both bind only to IPv4 loopback.
+The lab initializes signed SQLite state in a private temporary directory, uses the CLI with an isolated
+configuration to create the sample and revokes its bootstrap token. It has no enrolled targets.
+Use test data only. Select **Export vN JSON** before stopping the lab with Ctrl+C. The next run starts fresh.
+Use the [browser test](#browser-integration-test) to check the login and editing flows automatically.
+
 ## Browser integration test
 
 From the repository root on Linux, use Go 1.26, Node 24, npm, OpenSSL, Make and Chromium. The test creates an isolated service, a temporary signed SQLite store, a loopback HTTPS front and a test OIDC issuer. All accounts and secrets are temporary. It needs no external identity provider or target. The test issuer is excluded from `make agentgate` and the runtime image.
