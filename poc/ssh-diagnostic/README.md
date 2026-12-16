@@ -525,7 +525,9 @@ cat /sys/class/dmi/id/sys_vendor
 
 The VM needs securityfs, bpffs, cgroup v2, BTF, BPF cgroup links, and access to the host PID and mount namespaces.
 Provision the marker `/etc/alloyium-disposable-vm` with content that starts with `kernel-poc-` only on this disposable VM.
-Install Docker, Python 3, Bash, util-linux (`nsenter`, `setpriv`, `flock`), OpenSSH server, and CA certificates.
+Install Docker with Buildx, Python 3, Bash, util-linux (`nsenter`, `setpriv`, `flock`), OpenSSH server, and CA certificates.
+On Ubuntu, the packages `docker.io` and `docker-buildx` provide the engine and builder. Check `docker buildx version`
+before building the SSH targets.
 The target image installs full Python 3 and util-linux explicitly.
 Keep the VM SSH listener private or loopback-bound. Use its existing management SSH connection and verified host key.
 Root runs the trusted launcher through a forced SSH key. The target never receives Docker or root configuration.

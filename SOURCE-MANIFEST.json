@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:e5312e63e481fec0c7b29414a04a45b1235377a14e9b00519b72aaa738a70340",
-  "source_sha256": "e5312e63e481fec0c7b29414a04a45b1235377a14e9b00519b72aaa738a70340",
+  "source_id": "agentgate-community-sha256:111a76f9c7c3a2ec5ad9296bc95f954e99994ee99cb30ded5ca89dcbcddb9160",
+  "source_sha256": "111a76f9c7c3a2ec5ad9296bc95f954e99994ee99cb30ded5ca89dcbcddb9160",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -373,8 +373,8 @@
     },
     {
       "path": "docs/QUALIFICATION.md",
-      "bytes": 5245,
-      "sha256": "bed304599f5817c7c1c0d094b734370046235ba46995da6dd755423fa4ad8fbe"
+      "bytes": 6138,
+      "sha256": "8e0db75086039e8885bf6e5d3a72120a74945f25062bdc265e4e7af642f6ba78"
     },
     {
       "path": "docs/UI.md",
@@ -4058,8 +4058,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/gateway.py",
-      "bytes": 23738,
-      "sha256": "fb5376983acb1c09bd68523a048bfc31ec3dd20e59fdd539dbc4b4a78a45bf3b"
+      "bytes": 25181,
+      "sha256": "de40ff71fd37ca7cb54b55d9f66ebaf4f8cdc9f6dbe7881daa99d7293f2243e3"
     },
     {
       "path": "poc/ssh-diagnostic/grants.py",
@@ -4128,8 +4128,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/README.md",
-      "bytes": 56936,
-      "sha256": "0d5108f31e61adfc71b8ba878572f9e4cbc31e176be04ff83483ef1b6d6cf897"
+      "bytes": 57099,
+      "sha256": "4181d8ecc77bd178e8b5756e1469c52ef7f90daaf29a66dcf0e2800112c9dc24"
     },
     {
       "path": "poc/ssh-diagnostic/resolve.py",
@@ -4153,8 +4153,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/start-guard.sh",
-      "bytes": 4185,
-      "sha256": "6a4a3b23b647cc0b776edc5f1d850b082ff8b89e9fc75ac1ff6e5e807659c90e"
+      "bytes": 3963,
+      "sha256": "2340ac4685f62021beb418dacbaad2eb0fe62041b071ccce94a4126eb2a9bae5"
     },
     {
       "path": "poc/ssh-diagnostic/start-target.sh",
@@ -4198,8 +4198,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/test_lifetime.py",
-      "bytes": 13520,
-      "sha256": "a1a4c76521d11c120e72412ef5ca2c0945b8b4486b5ab33bcba6c34ee235737b"
+      "bytes": 15601,
+      "sha256": "9ed34efe64bf827ab41e17fca7ab5f297b48022cbb9ce0b5a7883a6cf8328bc1"
     },
     {
       "path": "poc/ssh-diagnostic/test_mounts.py",
@@ -5086,7 +5086,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "00c1a6d51765dd69a31822aa299bf947b49c6934ad3ed94f98da902954a2a15a"
+      "sha256": "79669d9d173c751624651bde93c1af1b9850af80dc9758c7a4296f694cd91d98"
     }
   ]
 }

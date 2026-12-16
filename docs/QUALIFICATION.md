@@ -7,26 +7,42 @@ The public identity and exact file hashes appear in `SOURCE-MANIFEST.json`.
 
 The exported context builds without the private monorepo or fleet adapter.
 Its Docker targets run Go race tests, schema unit tests, a browser workspace test with owned mock responses, TypeScript checks and npm audit.
-The BPF target compiles the selected inspection object. Build results and kernel behavior evidence have separate meanings.
+The BPF target compiles the guard objects. Build results and kernel behavior evidence have separate meanings.
 Some kernel tests require a marked disposable VM or explicit protected fixtures. Read the actual test output for skips and prerequisites.
 
 Normal full-policy admission remains unavailable when any required capability lacks complete, fresh behavior evidence.
 A successful build, available hook or signed report alone does not establish that evidence.
 This preview provides no real-agent or model-turn qualification.
 
+## Disposable guest results
+
+An x86-64 QEMU guest ran Ubuntu `6.8.0-142-generic` with BPF LSM, BTF, cgroup v2, bpffs and rootful Docker.
+The diagnostic image at `7c739cdd465b6a59cd3a5da243933e0a527e7da7` built from the repository Dockerfile.
+The guard's `preflight` and `load-check` both exited successfully. The test loaded each program separately and closed it.
+
+| Object | Programs accepted | SHA-256 prefix |
+| --- | ---: | --- |
+| `network_policy.bpf.o` | 6 / 6 | `b7b07b744b8cb4c4` |
+| `fs_access.bpf.o` | 20 / 20 | `6b1b57f35f35af65` |
+| `process_guard.bpf.o` | 3 / 3 | `db92138ceba0b20d` |
+
+On the earlier filesystem object, the verifier rejected five hooks when it could not prove that a child name fit in
+the path buffer. The corrected implementation bounds the full-width offset passed to the copy helper. Keep all five
+hooks in the load check when changing the compiler or kernel. Program acceptance alone says nothing about the decisions
+made for a workload. Protocol v1 keeps `kernel_verified` false.
+
 ## Historical scope
 
-Engineering notes dated14October2026 reported local login, role, policy, restart and restore checks.
-They also reported a selected existing-file write and a new IPv4 TCP connection on a dedicated Linux6.8.0-142 VM.
+Engineering notes dated 14 October 2026 reported local login, role, policy, restart and restore checks.
+They also reported a selected existing-file write and a new IPv4 TCP connection on a dedicated Linux 6.8.0-142 VM.
 Those notes do not provide a current public source-to-artifact attestation. They do not qualify this snapshot.
 The private raw evidence and infrastructure details are excluded from this distribution.
 
 ## Kernel assumptions to re-verify on each new kernel
 
 The SSH and launch POC's filesystem component (`bpf/fs_access.bpf.c`) depends on kernel internals that are not a stable
-interface. Its target is Linux 6.8.0-142; the object compiles and its CO-RE field names resolve against a 6.18 kernel's
-BTF, but no BPF LSM program has been loaded or exercised on any kernel. Before trusting a run on a kernel, check each item
-against that kernel's source and BTF, then run `poc/ssh-diagnostic/verify-kernel.sh`:
+interface. Its target is Linux 6.8.0-142. Before relying on a run, check each item below against that kernel's source
+and BTF, then [run the guest verifier](../poc/ssh-diagnostic/README.md#verify-the-guest-kernel).
 
 1. **`path_mknod` caller set.** `security_path_mknod` is called only from `may_o_create()` (open with `O_CREAT` of a missing
    name, `mode` = `S_IFREG|perm`, `dev` = 0, `dir` = `&nd->path`), `do_mknodat()` and `unix_bind_bsd()` (plus `init_mknod()`

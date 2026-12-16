@@ -79,6 +79,37 @@ def start_ticks(pid):
     return process_state(pid)[1]
 
 
+def wait_for_guard(pid, ready, mode, duration, start_ns):
+    """Wait for this guard's attachment without extending the policy lifetime."""
+    # Leave time for binding checks before the SSH and launch supervisors'
+    # 25 s and 60 s setup timeouts. Target measurement alone can take 10 s.
+    budget = 15 if mode is None else 45
+    deadline = min(command_deadline(mode, duration, start_ns, start_ns),
+                   start_ns + budget * 1_000_000_000)
+    ticks = None
+    while True:
+        try:
+            state, current = process_state(pid)
+        except (FileNotFoundError, ProcessLookupError):
+            raise RuntimeError('guard exited before reporting readiness') from None
+        if state in ('Z', 'X') or (ticks is not None and ticks != current):
+            raise RuntimeError('guard exited before reporting readiness (state %s)' % state)
+        ticks = current
+        now = time.monotonic_ns()
+        if now >= deadline:
+            raise RuntimeError('guard readiness timed out after %.1f s (still running, state %s)' %
+                               ((now - start_ns) / 1e9, state))
+        try:
+            marker = read_root_file(ready)
+        except FileNotFoundError:
+            marker = b''
+        if marker:
+            if marker != b'guard-attached\n':
+                raise RuntimeError('unexpected guard readiness marker')
+            return ticks
+        time.sleep(min(0.1, (deadline - now) / 1e9))
+
+
 def alive(pid, ticks):
     try:
         state, actual_ticks = process_state(pid)

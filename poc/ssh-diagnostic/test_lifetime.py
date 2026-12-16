@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -19,6 +20,36 @@ S = 1_000_000_000
 
 
 class DeadlineTest(unittest.TestCase):
+    def test_slow_attachment_is_allowed_within_the_original_lifetime(self):
+        with patch.object(GATEWAY, 'process_state', return_value=('S', 71)), \
+             patch.object(GATEWAY.time, 'monotonic_ns', side_effect=[101*S, 107*S]), \
+             patch.object(GATEWAY.time, 'sleep'), \
+             patch.object(GATEWAY, 'read_root_file', side_effect=[FileNotFoundError, b'guard-attached\n']):
+            self.assertEqual(GATEWAY.wait_for_guard(5, 'ready', 'oneshot', 60, 100*S), 71)
+        self.assertEqual(GATEWAY.command_deadline('oneshot', 60, 100*S, 107*S), 160*S)
+
+    def test_readiness_timeout_identifies_a_live_process_and_respects_short_jobs(self):
+        for mode, duration, elapsed in [(None, 25, 15), ('oneshot', 60, 45), ('oneshot', 2, 2)]:
+            with patch.object(GATEWAY, 'process_state', return_value=('S', 71)), \
+                 patch.object(GATEWAY.time, 'monotonic_ns', return_value=(100 + elapsed)*S), \
+                 patch.object(GATEWAY, 'read_root_file', return_value=b'guard-attached\n'):
+                with self.assertRaisesRegex(RuntimeError, 'timed out.*still running, state S'):
+                    GATEWAY.wait_for_guard(5, 'ready', mode, duration, 100*S)
+
+    def test_dead_or_replaced_guard_and_wrong_marker_fail_before_binding(self):
+        for states, markers, message in [
+            ([FileNotFoundError], [], 'guard exited'),
+            ([('Z', 71)], [], 'guard exited'),
+            ([('S', 71), ('S', 72)], [b'', b'guard-attached\n'], 'guard exited'),
+            ([('S', 71)], [b'other\n'], 'unexpected guard readiness marker'),
+        ]:
+            with patch.object(GATEWAY, 'process_state', side_effect=states), \
+                 patch.object(GATEWAY.time, 'monotonic_ns', return_value=101*S), \
+                 patch.object(GATEWAY.time, 'sleep'), \
+                 patch.object(GATEWAY, 'read_root_file', side_effect=markers):
+                with self.assertRaisesRegex(RuntimeError, message):
+                    GATEWAY.wait_for_guard(5, 'ready', 'oneshot', 60, 100*S)
+
     def test_ssh_window_is_unchanged(self):
         start, now = 100 * S, 101 * S
         # The SSH policy requires 25; the window is min(now + 25 s, start + duration).
