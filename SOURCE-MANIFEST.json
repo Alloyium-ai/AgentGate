@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:111a76f9c7c3a2ec5ad9296bc95f954e99994ee99cb30ded5ca89dcbcddb9160",
-  "source_sha256": "111a76f9c7c3a2ec5ad9296bc95f954e99994ee99cb30ded5ca89dcbcddb9160",
+  "source_id": "agentgate-community-sha256:1e322ca7e9d523b2d2e92aad9803ddccc1bb0bc50290c0637635a0f1dbd3b723",
+  "source_sha256": "1e322ca7e9d523b2d2e92aad9803ddccc1bb0bc50290c0637635a0f1dbd3b723",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -158,8 +158,8 @@
     },
     {
       "path": "cmd/pilot-network-diagnostic/hostguard.go",
-      "bytes": 13742,
-      "sha256": "db222d7f0381e6080750051f5b7bc1d67e212c6ad5ae4a33ee7f5d0e06a92c42"
+      "bytes": 13496,
+      "sha256": "d15427370f398c5e0b0f0c718c18a475d14f1cb0fbba5931c05cd3a6821fcc24"
     },
     {
       "path": "cmd/pilot-network-diagnostic/main.go",
@@ -183,13 +183,13 @@
     },
     {
       "path": "cmd/pilot-network-diagnostic/pins_test.go",
-      "bytes": 652,
-      "sha256": "385eb0bb0f881804c34ac67b70c8e3177fafd6033e2b270989993c17752ba7e9"
+      "bytes": 1637,
+      "sha256": "dc34df3458f80c32bd4fb95d089a9e7e50c763cde8c0b023754b4bbe5e6f724e"
     },
     {
       "path": "cmd/pilot-network-diagnostic/pins.go",
-      "bytes": 2551,
-      "sha256": "17de0d0776d961e5b13de15364d3619277cc181f4d69082faa85f4f52845d22e"
+      "bytes": 3446,
+      "sha256": "dac15544efadfda452a4d43a784debd84af9afc0a9adc896ceb67483c4ba4a40"
     },
     {
       "path": "cmd/pilot-network-diagnostic/policy_test.go",
@@ -2309,17 +2309,17 @@
     {
       "path": "internal/kernel/kernel.go",
       "bytes": 15694,
-      "sha256": "252318300e3aac277686e58ec36e5dfabd012998ca995d76a36c551d954df664"
+      "sha256": "1f8513d4733e177c68aba83fbaec23d0e8e63fc517feb52f7d9c1298b9ff2607"
     },
     {
       "path": "internal/kernel/pins_test.go",
       "bytes": 801,
-      "sha256": "ab430c82a064dd039a48d9a003c2dd01efa6b498af3089d8f708cb1f227d6b0a"
+      "sha256": "1725969c83888bef792093de1d24004d0af3a54486527a293ae61c1855439c96"
     },
     {
       "path": "internal/kernel/pins.go",
       "bytes": 1057,
-      "sha256": "869f9557552f3942dc4d370e397439056e5e1bb66d9ebba47baa4609ce9c9915"
+      "sha256": "9f9a029a6d7bfa459bddb9f8cfcb2a71994ef5626c4348d0221c88b5ab891bad"
     },
     {
       "path": "internal/kernel/profile_test.go",
@@ -5086,7 +5086,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "79669d9d173c751624651bde93c1af1b9850af80dc9758c7a4296f694cd91d98"
+      "sha256": "74815ac5cde4fb739222608c83314f89a00df0a888f623f055be061dc17c2e66"
     }
   ]
 }

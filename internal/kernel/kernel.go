@@ -246,7 +246,7 @@ func newProfile(object, domain string, profile Profile, expectedID uint64, compo
 	for name := range r.Collection.Maps {
 		mapNames = append(mapNames, name)
 	}
-	mapPins, pinErr := mapPinNames(mapNames)
+	mapPins, pinErr := MapPinNames(mapNames)
 	if pinErr != nil {
 		return nil, pinErr
 	}

@@ -343,16 +343,8 @@ func (h *hostGuard) pin() error {
 		return err
 	}
 	for index, collection := range h.collections {
-		for name, item := range collection.Maps {
-			if item == nil || name == "" {
-				_ = pins.release()
-				return errors.New("host map name differs")
-			}
-			if err := item.Pin(filepath.Join(dir, fmt.Sprintf("map-%d-%s", index, name))); err != nil {
-				_ = pins.release()
-				return fmt.Errorf("pin host map %s: %w", name, err)
-			}
-			pins.maps = append(pins.maps, item)
+		if err := pins.pinMaps(collection, fmt.Sprintf("map-%d-", index)); err != nil {
+			return errors.Join(err, pins.release())
 		}
 	}
 	for index, item := range h.links {

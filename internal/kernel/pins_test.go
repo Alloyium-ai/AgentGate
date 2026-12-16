@@ -5,7 +5,7 @@ package kernel
 import "testing"
 
 func TestMapPinsPreserveLegacyNamesAndEncodeGlobalData(t *testing.T) {
-	names, err := mapPinNames([]string{"policies", "stats", "events", "file_cookies", ".rodata"})
+	names, err := MapPinNames([]string{"policies", "stats", "events", "file_cookies", ".rodata"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,7 +18,7 @@ func TestMapPinsPreserveLegacyNamesAndEncodeGlobalData(t *testing.T) {
 		t.Fatal("the global-data pin name is not deterministic")
 	}
 	for _, input := range [][]string{{""}, {"unsafe/name"}, {".rodata", "map-2e726f64617461"}, {"policies", "policies"}} {
-		if _, err = mapPinNames(input); err == nil {
+		if _, err = MapPinNames(input); err == nil {
 			t.Fatal("an invalid or colliding pin name passed")
 		}
 	}

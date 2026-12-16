@@ -8,9 +8,9 @@ import (
 	"strings"
 )
 
-// mapPinNames preserves existing names and encodes ELF global-data names.
+// MapPinNames preserves existing names and encodes ELF global-data names.
 // Linux bpffs reserves dots. Collisions reject before any attachment starts.
-func mapPinNames(names []string) (map[string]string, error) {
+func MapPinNames(names []string) (map[string]string, error) {
 	result := map[string]string{}
 	used := map[string]bool{}
 	for _, name := range names {
