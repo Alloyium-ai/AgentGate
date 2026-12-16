@@ -19,9 +19,8 @@ probe that reports EACCES while no matching record exists (the guard silently
 off, the error from elsewhere, or a denial of some other path such as Python
 writing __pycache__ under /usr) fails the stage.
 
-It decides nothing about trust: the service attaches the report to a target and
-decides whether to mark the kernel verified. The host agent never sets
-kernel_verified itself. Nothing here has run on a BPF LSM kernel.
+The report is diagnostic evidence. Neither this kit nor the host agent
+can grant kernel_verified. See docs/QUALIFICATION.md for live results.
 
 Commands:
   checks           print the expectation table as JSON
@@ -45,11 +44,12 @@ CHECKS = [
     ('allow-read', 'allowed', 'read that file back'),
     ('allow-create', 'allowed', 'create a new file with open(O_CREAT|O_EXCL) in the workspace'),
     ('allow-exec-tree', 'allowed', 'execute a real ELF (/bin/true) from an execute tree'),
+    ('allow-read-elf', 'allowed', 'read the ELF header of the file the execute check must deny'),
     ('allow-read-sibling', 'allowed', 'read a world-readable file in a read_only tree, outside the deny tree'),
     # Filesystem negatives, each on a writable filesystem so only the guard denies.
     ('deny-read-tree', 'permission', 'read a world-readable file inside a deny tree'),
     ('deny-write-readonly', 'permission', 'open an existing file of a read_only tree for writing, on a writable filesystem'),
-    ('deny-exec-nontree', 'permission', 'execute the same real ELF from a non-execute writable tree'),
+    ('deny-exec-nontree', 'permission', 'execute a readable ELF outside the execute trees'),
     ('deny-mknod-regular', 'permission', 'mknod(2) a plain regular file in a writable tree'),
     ('deny-mkfifo', 'permission', 'mkfifo in a writable tree'),
     ('deny-unix-bind', 'permission', 'bind an AF_UNIX socket to a writable-tree path'),

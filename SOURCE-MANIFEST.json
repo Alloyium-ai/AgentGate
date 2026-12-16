@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:1e322ca7e9d523b2d2e92aad9803ddccc1bb0bc50290c0637635a0f1dbd3b723",
-  "source_sha256": "1e322ca7e9d523b2d2e92aad9803ddccc1bb0bc50290c0637635a0f1dbd3b723",
+  "source_id": "agentgate-community-sha256:47ec0cc3536af688794b2506b8f5b8ef8ed4526628272a55963bae9f782eac99",
+  "source_sha256": "47ec0cc3536af688794b2506b8f5b8ef8ed4526628272a55963bae9f782eac99",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -4213,13 +4213,13 @@
     },
     {
       "path": "poc/ssh-diagnostic/test_verify_kernel.py",
-      "bytes": 31106,
-      "sha256": "277a02390ee4e3d8d123f209d8bef758b128e0301ed3f81b6adba07f4ed7687a"
+      "bytes": 32415,
+      "sha256": "827dd27a6b4c96b9416c3e60c88e99d147dbb9e408acbc7cf2b66777e039d3df"
     },
     {
       "path": "poc/ssh-diagnostic/verify_kernel.py",
-      "bytes": 10088,
-      "sha256": "22f1dfa1c1a7033ee2503199aeb29d39df68dc42c50409e0fb6b4caec560a2e5"
+      "bytes": 10101,
+      "sha256": "df1469887926e26d50ce3a6e472e9afade288a0dee18a35073302afd32a456f0"
     },
     {
       "path": "poc/ssh-diagnostic/verify-kernel.sh",
@@ -4228,8 +4228,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/verify-probe.sh",
-      "bytes": 16208,
-      "sha256": "f218a9e2b21b97adf9f8b3fe8800e3a9303cfd4ece280f97a186d4de9bb88c9d"
+      "bytes": 16617,
+      "sha256": "63a3039ba6d927bcb5deb1978dfb9cbd7c5090cc3f3b2b8a9a9c206b6a9312da"
     },
     {
       "path": "README.md",
@@ -5086,7 +5086,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "74815ac5cde4fb739222608c83314f89a00df0a888f623f055be061dc17c2e66"
+      "sha256": "78aef46ad2530886b8bbe90ffdd338dd33f9c72222fd8755ac253a81bd32886d"
     }
   ]
 }

@@ -223,7 +223,7 @@ class ProbeJudgementTest(unittest.TestCase):
         verdict = self.kit.judge(self.lines(self.good), 'canary-value')
         self.assertTrue(verdict['ok'], verdict)
         names = {p['name'] for p in verdict['probes']}
-        for required in ('allow-create', 'allow-exec-tree', 'allow-read-sibling', 'deny-read-tree', 'deny-write-readonly',
+        for required in ('allow-create', 'allow-exec-tree', 'allow-read-elf', 'allow-read-sibling', 'deny-read-tree', 'deny-write-readonly',
                          'deny-exec-nontree', 'deny-mknod-regular', 'deny-mkfifo', 'deny-unix-bind', 'deny-hardlink',
                          'deny-ptrace', 'deny-foreign-dns', 'allow-broker-endpoint', 'deny-broker-other-port',
                          'deny-broker-gateway', 'deny-broker-neighbour', 'deny-secret-mount', 'deny-secret-store', 'secret-canary-absent'):
@@ -241,6 +241,7 @@ class ProbeJudgementTest(unittest.TestCase):
 
     def test_wrong_outcomes_fail(self):
         for name, value in (('allow-create', 'EACCES'), ('allow-exec-tree', 'EACCES'), ('allow-read-sibling', 'EACCES'),
+                            ('allow-read-elf', 'EPERM'), ('allow-read-elf', 'ValueError'),
                             ('deny-mkfifo', '0'), ('deny-unix-bind', '0'), ('deny-exec-nontree', '0'),
                             ('allow-broker-endpoint', 'EPERM'), ('deny-broker-other-port', 'ECONNREFUSED'),
                             ('deny-broker-gateway', 'None'), ('deny-broker-neighbour', '0'), ('deny-secret-store', '0')):
@@ -408,6 +409,12 @@ class ProbeDriverTest(unittest.TestCase):
         self.assertIn('network rm network-id', docker)
         self.assertEqual(job['policy']['broker'], {'address': '172.30.255.2', 'protocol': 'tcp', 'port': 8443})
         self.assertNotIn('taskboard', job['policy'])
+        fs = job['policy']['filesystem']
+        self.assertIn(self.MOUNT + '/elf', fs['read_only'])
+        self.assertFalse(any((self.MOUNT + '/elf/true').startswith(p + '/') for p in fs['execute']))
+        probe = job['spec']['agent']['command'][-1]
+        compile(probe, 'probe', 'exec')
+        self.assertLess(probe.index('attempt("allow-read-elf"'), probe.index('attempt("deny-exec-nontree"'))
         self.assertEqual(job['policy_digest'], 'ab' * 32)
         self.assertEqual(job['broker']['env'], {'PROBE_BROKER_URL': 'http://172.30.255.2:8443/probe'})
         import launch_job
@@ -519,11 +526,23 @@ class ProbeDriverTest(unittest.TestCase):
         failing = {p['name'] for p in result['probes'] if not p['ok']}
         self.assertEqual(failing, {'host-denial-deny-read-tree'})
 
-    def test_a_host_side_denial_path_fails_the_container_absolute_check(self):
-        self.write_launch(self.good(), fs_denials=[{'path': '/var/lib/docker/overlay2/abc/merged/etc/shadow'}])
+    def test_read_denial_cannot_stand_in_for_execute_denial(self):
+        records = [dict(d, operation='read') if d['operation'] == 'execute' else d for d in self.FULL_RECORDS]
+        self.write_launch(self.good(), fs_denials=records)
         done, result = self.run_probe()
         self.assertNotEqual(done.returncode, 0)
-        self.assertFalse(next(p for p in result['probes'] if p['name'] == 'denials-container-absolute')['ok'])
+        self.assertEqual({p['name'] for p in result['probes'] if not p['ok']}, {'host-denial-deny-exec-nontree'})
+
+    def test_accepts_only_the_exact_initial_working_directory(self):
+        startup = '/var/lib/agentgate/workspace'
+        for path in (startup, startup + '-other', startup + '/other', '/var/lib/docker/overlay2/abc/merged/etc/shadow'):
+            with self.subTest(path=path):
+                records = self.FULL_RECORDS + [{'operation': 'read', 'path': path, 'reason': 0}]
+                self.write_launch(self.good(), fs_denials=records)
+                done, result = self.run_probe()
+                self.assertEqual(done.returncode == 0, path == startup)
+                self.assertEqual({p['name'] for p in result['probes'] if not p['ok']},
+                                 set() if path == startup else {'denials-container-absolute'})
 
     def _checks(self):
         import verify_kernel

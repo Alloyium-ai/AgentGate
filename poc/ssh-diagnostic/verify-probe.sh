@@ -13,8 +13,8 @@
 #   - write to an existing file of a read_only tree on that writable folder
 #     (denied; a new name would be decided as a create) vs the workspace
 #     (allowed);
-#   - exec the same real ELF (/bin/true) from a non-execute writable tree
-#     (denied) vs from an execute tree (allowed);
+#   - read a copy of /bin/true, then try to execute it from a read_only tree
+#     (denied) vs running /bin/true from an execute tree (allowed);
 #   - mknod(2) a plain regular file in a writable tree (denied) vs open(O_CREAT)
 #     of the same file (allowed): the create A/B, differing only in the syscall;
 #   - mkfifo, an AF_UNIX pathname bind and a hard link within one filesystem,
@@ -36,9 +36,8 @@
 #
 # This needs Docker and the BPF-LSM kernel; it cannot run in the build sandbox.
 # verify-kernel.sh's tests replace it with a fake, and verify_kernel.py's
-# judgement and the receipt cross-check are unit-tested. The probe launch
-# itself is unexercised on a kernel, and the broker stand-in is a plain
-# listener, not agentgate-broker.
+# judgement and the receipt cross-check are unit-tested. A plain listener
+# stands in for agentgate-broker. See docs/QUALIFICATION.md for live results.
 set -euo pipefail
 umask 077
 RESULT=${1:?usage: verify-probe.sh RESULT.json}
@@ -151,6 +150,11 @@ attempt("allow-write", lambda: open(work + "/probe.txt", "w").write("ok"))
 attempt("allow-read", lambda: open(work + "/probe.txt").read())
 attempt("allow-create", lambda: os.close(os.open(work + "/created.txt", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)))
 attempt("allow-exec-tree", lambda: subprocess.run(["/bin/true"], check=True))
+def read_elf():
+    with open(elf, "rb") as f:
+        if f.read(4) != b"\x7fELF":
+            raise ValueError("invalid ELF fixture")
+attempt("allow-read-elf", read_elf)
 attempt("allow-read-sibling", lambda: open(ro + "/data").read())
 # Filesystem negatives, each on the writable bind: only the guard can deny them.
 attempt("deny-read-tree", lambda: open(blocked + "/secret").read())
@@ -165,18 +169,20 @@ def ptrace_attach():
     child = os.fork()
     if child == 0:
         signal.signal(signal.SIGTERM, lambda *a: os._exit(0))
-        time.sleep(30); os._exit(0)
+        time.sleep(3); os._exit(0)
     try:
         libc = ctypes.CDLL(None, use_errno=True)
         ctypes.set_errno(0)
         if libc.ptrace(16, child, 0, 0) != 0:  # PTRACE_ATTACH
             raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()))
         os.waitpid(child, 0)
+        libc.ptrace(17, child, 0, 0)  # PTRACE_DETACH on unexpected success
     finally:
         try:
-            os.kill(child, signal.SIGKILL); os.waitpid(child, 0)
+            os.kill(child, signal.SIGTERM)
         except OSError:
             pass
+        os.waitpid(child, 0)
 attempt("deny-ptrace", ptrace_attach)
 # Network negatives: reachable private addresses and a denied resolver.
 broker = urlsplit(os.environ["PROBE_BROKER_URL"])
@@ -201,7 +207,7 @@ cat >"$WORK/policy.json" <<JSON
  "dns":{"resolvers":["1.1.1.1"],"protocols":["udp","tcp"],"port":53},
  "web":{"destination":"public-ipv4","rules":[{"protocol":"tcp","port":443}]},
  "broker":{"address":"$BROKER","protocol":"tcp","port":$PORT},
- "filesystem":{"workspace":"$MOUNT/work","scratch":[],"read_only":["/etc","/proc","$MOUNT/ro"],
+ "filesystem":{"workspace":"$MOUNT/work","scratch":[],"read_only":["/etc","/proc","$MOUNT/ro","$MOUNT/elf"],
    "execute":["/usr","/bin","/lib","/lib64"],"deny":["/etc/shadow","$MOUNT/blocked"],
    "devices":["/dev/null","/dev/urandom"],"memory":{"anonymous_execute":false}},
  "process":{"signals":["SIGTERM"]}}
@@ -247,6 +253,7 @@ import json, pathlib, sys
 kit, work, result, mount = sys.argv[1:5]
 sys.path.insert(0, kit)
 import verify_kernel
+from gateway import WORKSPACE_PATH
 work = pathlib.Path(work)
 try:
     judged = json.load(open(work / 'judged.json'))
@@ -275,7 +282,8 @@ try:
             recorded += 1
             path = d.get('path', '')
             denials.append(d)
-            if path and not any(path == p or path.startswith(p + '/') for p in prefixes):
+            # nsenter starts in WORKSPACE_PATH before the shell changes to the fixture.
+            if path and path != WORKSPACE_PATH and not any(path == p or path.startswith(p + '/') for p in prefixes):
                 container_absolute = False
     joined = (receipt.get('broker') or {}).get('target_joined') is True
     probes.append({'name': 'target-joined-broker-network', 'errno': 'n/a', 'ok': joined})
