@@ -271,12 +271,19 @@ func planDigest(plan Plan) string {
 }
 
 func (plan Plan) Effect(path, operation string) string {
+	effect, _ := plan.Match(path, operation)
+	return effect
+}
+
+// Match identifies the rule in the same operation-specific reference plan
+// that Effect uses. Program rules live in the execute plan.
+func (plan Plan) Match(path, operation string) (string, string) {
 	for i, name := range operations {
 		if name == operation {
-			return plan.reference[i].Effect(path, "read")
+			return plan.reference[i].Match(path, "read")
 		}
 	}
-	return "deny"
+	return "deny", ""
 }
 func Operations() []string                    { return append([]string{}, operations[:]...) }
 func (plan Plan) Domain() uint64              { return plan.domain }

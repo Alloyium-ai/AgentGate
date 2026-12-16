@@ -179,16 +179,31 @@ func candidate(node Node, read bool, exact bool) Action {
 
 // Effect is a reference decoder for the compiled map representation.
 func (plan Plan) Effect(path, operation string) string {
+	effect, _ := plan.Match(path, operation)
+	return effect
+}
+
+// Match returns the decoded effect and the winning selector's rule ID.
+// A default refusal has no matching rule.
+func (plan Plan) Match(path, operation string) (string, string) {
+	action := plan.lookup(path, operation)
+	if action.Rule == 0 || int(action.Rule) > len(plan.rules) {
+		return "deny", ""
+	}
+	if action.Effect == Allow {
+		return "allow", plan.rules[action.Rule-1]
+	}
+	return "deny", plan.rules[action.Rule-1]
+}
+
+func (plan Plan) lookup(path, operation string) Action {
 	if operation != "read" && operation != "write" || !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.ContainsRune(path, 0) || len(path) >= MaxPath {
-		return "deny"
+		return Action{}
 	}
 	read := operation == "read"
 	best := candidate(plan.state.Root, read, path == "/")
 	if path == "/" {
-		if best.Effect == Allow {
-			return "allow"
-		}
-		return "deny"
+		return best
 	}
 	lookup := map[Key]Node{}
 	for _, entry := range plan.entries {
@@ -198,7 +213,7 @@ func (plan Plan) Effect(path, operation string) string {
 	parent := uint32(0)
 	for i, part := range parts {
 		if len(part) >= NameSize {
-			return "deny"
+			return Action{}
 		}
 		key := Key{Domain: plan.domain, Generation: plan.state.Generation, Parent: parent}
 		copy(key.Name[:], part)
@@ -212,10 +227,7 @@ func (plan Plan) Effect(path, operation string) string {
 		}
 		parent = node.ID
 	}
-	if best.Effect == Allow {
-		return "allow"
-	}
-	return "deny"
+	return best
 }
 
 func (plan Plan) Domain() uint64   { return plan.domain }

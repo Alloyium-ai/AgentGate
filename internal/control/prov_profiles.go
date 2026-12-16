@@ -425,20 +425,9 @@ func (s *Store) ApplyGrants(op Operation, ref, number string, in GrantInput) (an
 			return nil, err
 		}
 		before := d
-		messages, notices := []string{}, []string{}
-		for _, edit := range in.Edits {
-			r, err := access.Apply(d, edit)
-			if err != nil {
-				var e *access.Error
-				if errors.As(err, &e) {
-					status := map[string]int{access.CodeUsage: 422, access.CodeConflict: 409, access.CodeUpgrade: 422, access.CodeRejected: 422}[e.Code]
-					return nil, fail(status, "grant_"+e.Code, e.Message)
-				}
-				return nil, err
-			}
-			d = r.Document
-			messages = append(messages, r.Message)
-			notices = append(notices, r.Notices...)
+		d, messages, notices, err := editProfile(d, in.Edits)
+		if err != nil {
+			return nil, err
 		}
 		operation.Resource = "profile:" + p.ID
 		operation.Before = map[string]any{"version": parent.Number, "digest": parent.Digest}
@@ -461,4 +450,24 @@ func (s *Store) ApplyGrants(op Operation, ref, number string, in GrantInput) (an
 		out["version"] = v
 		return out, nil
 	})
+}
+
+// Both the editor and the simulator apply the same ordered edits.
+func editProfile(d pocpolicy.Document, edits []access.Edit) (pocpolicy.Document, []string, []string, error) {
+	messages, notices := []string{}, []string{}
+	for _, edit := range edits {
+		r, err := access.Apply(d, edit)
+		if err != nil {
+			var e *access.Error
+			if errors.As(err, &e) {
+				status := map[string]int{access.CodeUsage: 422, access.CodeConflict: 409, access.CodeUpgrade: 422, access.CodeRejected: 422}[e.Code]
+				return d, nil, nil, fail(status, "grant_"+e.Code, e.Message)
+			}
+			return d, nil, nil, err
+		}
+		d = r.Document
+		messages = append(messages, r.Message)
+		notices = append(notices, r.Notices...)
+	}
+	return d, messages, notices, nil
 }

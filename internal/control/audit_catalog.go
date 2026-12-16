@@ -43,6 +43,7 @@ var AuditCatalog = []AuditAction{
 	{"profile.version.created", "profile:<id>", "A new immutable profile version was stored."},
 	{"profile.grants.applied", "profile:<id>", "Typed grant edits produced a new profile version, or a no-op."},
 	{"profile.grant.previewed", "profile:<id>", "A grant dry run computed the resulting document and changes without storing a version."},
+	{"profile.evaluated", "profile:<id>", "A simulated operation was checked against a profile version and optionally its proposed changes."},
 	{"secret.created", "secret:<id>", "Secret metadata was recorded and a sealed value queued for its host."},
 	{"secret.deletion.requested", "secret:<id>", "Removal of a secret value from its host was queued (by an administrator, a target retirement or a re-enrollment)."},
 	{"secret.deleted", "secret:<id>", "The host confirmed that it overwrote and removed a secret value."},

@@ -28,6 +28,9 @@ HOST_MOUNT_ROOT = '/var/lib/agentgate/mounts'
 # its window stays capped at 25 seconds. A launch policy names its mode, and
 # its duration_seconds is the launch lifetime, enforced here and in the kernel.
 SSH_WINDOW_S = 25
+# After cgroup.kill, a cold Docker daemon may still be unmounting the
+# container. This cleanup budget never changes the guarded command deadline.
+TARGET_REMOVAL_S = 15
 LIFETIME_BOUNDS = {None: (1, 60), 'oneshot': (1, 3600), 'session': (60, 86400)}
 
 
@@ -333,7 +336,7 @@ def graceful_stop(path, grace_ns, members=domain_members, kill=os.kill):
 def remove_target(name):
     subprocess.run(['/usr/bin/docker', 'rm', '-f', name],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                   timeout=5, env={'PATH': '/usr/bin:/bin'})
+                   timeout=TARGET_REMOVAL_S, env={'PATH': '/usr/bin:/bin'})
 
 
 def stop_process(process):

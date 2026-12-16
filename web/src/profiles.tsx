@@ -14,6 +14,7 @@ import { AccessSummary, ConfirmDialog, DiffTable, Digest, Gate, KernelNotice, Li
 import { DEVICES, EXPLAIN, MOUNT_ROOT, SIGNALS, WEB_PROTOCOLS, describeEdit, diffDocuments, editIssue, mountsOf, webLabel, webOf } from "./access-model";
 import { duplicateKey } from "./launch-spec";
 import { PolicySwitcher } from "./policy-profile";
+import { TestAccess } from "./test-access";
 import { ClientPager, useClientPages } from "./prov-paging";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -767,6 +768,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
             </div>
           </div>
           <DiffTable rows={preview.changes} />
+          <TestAccess version={latest} profileName={profile.name} proposed={{digest: preview.digest, edits}} />
           <ServerMessages title="Messages" items={preview.messages} />
           <ServerMessages title="Notices" items={preview.notices} tone="warn" />
         </div>
@@ -849,6 +851,7 @@ export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate
         <ArrowLeft size={15} /> All profiles
       </button>
       <SectionTitle eyebrow="ACCESS PROFILE" title={prof.name} text={prof.description || "SSH and Docker access profile"} action={<div className="actions-row">
+        <TestAccess key={current.id} version={current} profileName={prof.name}/>
         <button className="secondary" onClick={()=>downloadPolicy(prof.name, current)}><Download size={16}/> Export v{current.number} JSON</button>
         {p.launch && current.document.version === "agentgate.poc.v2" && <button onClick={()=>navigate(`launch/profile/${prof.name}/${current.number}`)}><Rocket size={16}/> Launch with v{current.number}</button>}
       </div>}/>

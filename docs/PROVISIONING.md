@@ -351,6 +351,7 @@ the service's error envelope (`{"error":{"code","message"},"request_id"}`). Ever
 | `/profiles/{id}/versions` | GET, POST | viewer, editor | immutable versions; a new version names the latest as its parent |
 | `/profiles/{id}/versions/{n}` | GET | viewer | one version with its document and digest |
 | `/profiles/{id}/versions/{n}/grants` | POST | editor | 1 to 16 typed edits (read, write, exec, deny, allow-web, deny-web, dns, signal, anon-exec, mount, unmount, device, preset, revoke) on the latest version, producing a new version or a no-op; `"dry_run": true` answers the same (document, `from_digest`, `digest`, `changes`) and stores nothing |
+| `/profiles/{id}/versions/{n}/evaluate` | POST | policy reader for a saved version, editor for a dry run | Evaluate one endpoint or resolved file path with the base policy compiler. Optionally compare the same operation after applying the proposed edits in memory. Audited as `profile.evaluated`. |
 | `/access-presets` | GET | viewer | presets, edit actions and revoke kinds |
 | `/launches` | GET, POST | viewer, launcher | list newest first with filters `state` (a state, `active` or `ended`), `target`, `name` (substring), `requester`, `mine`, pages of `limit` (1 to 200, default 100) and an opaque `cursor` (`next_cursor` of the previous page, bound to the same filters); create from a spec (validates, returns the plan) |
 | `/launches/summary` | GET | viewer | counts by state of every launch, and up to 8 launches waiting for this actor's decision and 8 expiring within 30 minutes, with their totals |
@@ -769,7 +770,22 @@ curl -sS -X POST "$U/api/v1/profiles/python-dev/versions/1/grants" -H "Authoriza
 # -> {"changed":true,"version":{"number":2,"digest":"..."},"messages":[...],"notices":[...]}
 ```
 
-Preview an edit without storing anything (`"dry_run": true`; audited as `profile.grant.previewed`), then allow a
+Test a saved version with a literal IP address or a resolved path. Neither operation contacts the target.
+
+```sh
+curl -sS -X POST "$U/api/v1/profiles/python-dev/versions/2/evaluate" -H "Authorization: Bearer $T" \
+  -H 'Content-Type: application/json' -d '{"attempt":{"operation":"connect","target":"1.1.1.1","protocol":"tcp","port":80}}'
+curl -sS -X POST "$U/api/v1/profiles/python-dev/versions/2/evaluate" -H "Authorization: Bearer $T" \
+  -H 'Content-Type: application/json' -d '{"attempt":{"operation":"read","target":"/etc/shadow"}}'
+```
+
+The answer contains the version, digest, operation and `current` decision with effect, rule, reason and optional
+matched selector. File operations are `read`, `write` and `execute`. A v1 document returns `uncontrolled` for them.
+To compare a dry run on the latest version, include the same ordered `edits` array and its result digest as
+`preview_digest` alongside `attempt`. The server recomputes the document and returns a second decision in
+`preview`. A stale parent or mismatched digest returns 409. Evaluation never creates a profile version or launch.
+
+Preview an edit without storing a version (`"dry_run": true`, audited as `profile.grant.previewed`), then allow a
 device (one of `/dev/null`, `/dev/zero`, `/dev/full`, `/dev/random`, `/dev/urandom`, `/dev/tty`):
 
 ```sh

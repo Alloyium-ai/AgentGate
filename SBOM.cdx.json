@@ -6,8 +6,8 @@
     "component": {
       "type": "application",
       "name": "AgentGate experimental source preview",
-      "bom-ref": "agentgate-community-sha256:47ec0cc3536af688794b2506b8f5b8ef8ed4526628272a55963bae9f782eac99",
-      "version": "47ec0cc3536af688794b2506b8f5b8ef8ed4526628272a55963bae9f782eac99",
+      "bom-ref": "agentgate-community-sha256:df83d792fa904d88dc9f3b737f326189bbce81e0207b794962b846aa0cf43ce0",
+      "version": "df83d792fa904d88dc9f3b737f326189bbce81e0207b794962b846aa0cf43ce0",
       "licenses": [
         {
           "expression": "Apache-2.0 AND GPL-2.0-only AND CC-BY-4.0"
@@ -2665,7 +2665,7 @@
   ],
   "dependencies": [
     {
-      "ref": "agentgate-community-sha256:47ec0cc3536af688794b2506b8f5b8ef8ed4526628272a55963bae9f782eac99",
+      "ref": "agentgate-community-sha256:df83d792fa904d88dc9f3b737f326189bbce81e0207b794962b846aa0cf43ce0",
       "dependsOn": [
         "go:2541d82ddb2b8ba3d27a97c402bcea4adf292fb7400a4d232e88124a36614f8d",
         "go:7cd0fd73658571a4ab2334be1ac87f9ed461507df19e51be2096b612ae6f1b0d",

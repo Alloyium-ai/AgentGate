@@ -111,8 +111,12 @@ class Instance:
             except OSError as error:
                 errors.append(f'cgroup.kill: {error}')
         try:
-            self.run(['/usr/bin/docker', 'rm', '-f', self.target], capture_output=True,
-                     timeout=8, env={'PATH': '/usr/bin:/bin'})
+            removed = self.run(['/usr/bin/docker', 'rm', '-f', self.target], capture_output=True,
+                               timeout=self.gateway.TARGET_REMOVAL_S, env={'PATH': '/usr/bin:/bin'})
+            # The inner gateway usually removed it already. A second rm may
+            # fail for that reason, but daemon failure cannot prove absence.
+            if removed.returncode and not self.target_absent():
+                errors.append('target removal: absence not verified')
         except (OSError, subprocess.SubprocessError) as error:
             errors.append(f'target removal: {type(error).__name__}')
         if pid and self.guard_alive():

@@ -257,6 +257,12 @@ func (s *Server) provisioningWrite(r *http.Request, c call, tail []string) (any,
 			return deny(err)
 		}
 		return s.Store.ApplyGrants(op, tail[1], tail[3], in)
+	case area == "profiles" && n == 5 && tail[2] == "versions" && tail[4] == "evaluate" && method == "POST":
+		var in EvaluationInput
+		if err := decode(&in); err != nil {
+			return deny(err)
+		}
+		return s.Store.EvaluateProfile(op, tail[1], tail[3], in)
 	case area == "launches" && n == 1 && method == "POST":
 		return s.Store.CreateLaunch(op, c.Body)
 	case area == "launch-plans" && n == 1 && method == "POST":

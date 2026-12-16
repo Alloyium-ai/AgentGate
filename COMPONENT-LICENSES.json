@@ -4767,6 +4767,36 @@
       "path": "web/src/kernel-report.tsx",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "docs/images/test-access.png",
+      "kind": "documentation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "internal/access/evaluate_test.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/access/evaluate.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/prov_evaluate_test.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/prov_evaluate.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/test-access.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

@@ -9,6 +9,7 @@ Use the [control plane setup](poc/ssh-diagnostic/README.md#quickstart-provision-
 | Goal | Where to start |
 | --- | --- |
 | Restrict an SSH or Docker workload | **Access profiles** → choose a preset or import a policy. Stage changes, review the dry run and save an immutable version. Export the base JSON or choose **Launch with vN** for a v2 profile. |
+| Check a specific IP, port or file path | **Access profiles** → select a version → **Test access**. After a dry run, use [**Test staged changes**](docs/UI.md#test-a-rule-before-saving) to compare both decisions. |
 | Review a launch | **Overview** → **Needs attention**. Review the exact version, target, mounts, secrets and lifetime. |
 | Draft a full policy | **Policy builder** → guided rules or JSON/YAML. Drafts can be submitted for review. Approval, publication and admission remain blocked pending kernel qualification. |
 | Manage access | **Local users** and **Identity & SSO**. Preview provider group mappings, link accounts and review identity events in the audit log. |

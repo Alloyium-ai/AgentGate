@@ -15,6 +15,19 @@ For a full draft, enter the policy name, choose **Set the required baseline vers
 
 **JSON / YAML** edits the same draft. Apply validated source or discard the edits to resume guided editing. Enter a draft reason to save. Validation errors link to the affected fields. A submitted version is immutable. Create a new version to propose a correction.
 
+## Test a rule before saving
+
+Open **Access profiles**, choose a profile and select **Test access**. The version badge tells you which saved version you are testing. You can also select an earlier version from **Version history**.
+
+- **Network** accepts an IP address, protocol and port. Choose **HTTP** to try TCP port 80, or **Private IP** to check the private network boundary. The evaluator uses the compiled address rules without resolving a hostname or connecting to the destination.
+- **Files** accepts a resolved path inside the container. Choose **Read**, **Write** or **Execute**. For example, the shipped full policy permits reading `/etc/hosts` and explicitly denies `/etc/shadow`. A network-only profile returns **Uncontrolled** for a file, since it specifies no filesystem rules.
+
+To compare a change on the shipped full example, choose **Change access → Network → Stage deny http**, record a reason and select **Preview (dry run)**. Choose **Test staged changes → HTTP → Compare results**. The saved version allows TCP 80. The proposed version denies it by default. Try **HTTPS** to check that TCP 443 still works. Close the dialog to revise the edits or apply a new version.
+
+![Comparing HTTP access on a saved profile and a dry run](images/test-access.png)
+
+The service records the outcome in the audit log. The simulation checks the base policy only. It never opens a file, checks Unix permissions, resolves symlinks or runs a workload. Review the effective launch plan for the actual mounts, broker endpoint and lifetime.
+
 ## Move a policy between SSH and the browser
 
 1. Under **Access profiles → Import JSON**, enter a profile name, choose a file or paste its content, and record a reason. The [full example](../poc/ssh-diagnostic/policy.full.example.json) exercises v2. The limit is 16 KiB. Keep taskboard tokens and other credentials out of the policy.

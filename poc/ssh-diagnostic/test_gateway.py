@@ -21,6 +21,32 @@ SPEC.loader.exec_module(GATEWAY)
 
 
 class GatewayCustodyTest(unittest.TestCase):
+    def test_cold_docker_cleanup_has_a_separate_bounded_budget(self):
+        with unittest.mock.patch.object(GATEWAY.subprocess, 'run') as run:
+            GATEWAY.remove_target('ag-mvp-test-target')
+            self.assertEqual(run.call_args.args[0], ['/usr/bin/docker', 'rm', '-f', 'ag-mvp-test-target'])
+            self.assertTrue(run.call_args.kwargs['check'])
+            self.assertEqual(run.call_args.kwargs['timeout'], 15)
+        self.assertEqual(GATEWAY.SSH_WINDOW_S, 25)
+
+    def test_outer_cleanup_requires_proof_of_an_already_removed_target(self):
+        from domain_control import Instance
+        with tempfile.TemporaryDirectory() as root:
+            settings = {key: str(pathlib.Path(root) / key) for key in ('domain', 'pins', 'host_pins')}
+            settings['name'] = 'ag-mvp-test-target'
+            for status, message, clean in (
+                (1, b'Error: No such object: ag-mvp-test-target', True),
+                (1, b'Cannot connect to the Docker daemon', False),
+                (0, b'', False),
+            ):
+                run = unittest.mock.Mock(side_effect=[
+                    subprocess.CompletedProcess([], 1),
+                    subprocess.CompletedProcess([], status, stderr=message)])
+                instance = Instance(root, settings, run=run, gateway=GATEWAY)
+                self.assertEqual(not instance.teardown(None), clean)
+                self.assertEqual(run.call_args_list[0].kwargs['timeout'], GATEWAY.TARGET_REMOVAL_S)
+                self.assertEqual(run.call_args.args[0], ['/usr/bin/docker', 'inspect', settings['name']])
+
     def test_cleanup_claim_requires_empty_and_unfrozen_domain(self):
         with tempfile.TemporaryDirectory() as directory:
             events = pathlib.Path(directory) / 'cgroup.events'
@@ -331,6 +357,14 @@ class GatewayExecutionTest(unittest.TestCase):
         with unittest.mock.patch.object(GATEWAY, 'remove_target', refuse):
             code, _ = self.run_execute(config, target)
         self.assertEqual((code, audits[0]['state']), (1, 'cleanup_incomplete'))
+
+    def test_cleanup_timeout_still_fails_closed_and_is_audited(self):
+        _, config, target, audits, _ = self.fixture('exit 7\n')
+        timeout = subprocess.TimeoutExpired(['docker', 'rm'], GATEWAY.TARGET_REMOVAL_S)
+        with unittest.mock.patch.object(GATEWAY, 'remove_target', side_effect=timeout):
+            code, _ = self.run_execute(config, target)
+        self.assertEqual((code, audits[0]['state']), (1, 'cleanup_incomplete'))
+        self.assertEqual(audits[0]['cleanup_errors'], ['target removal: TimeoutExpired'])
 
     def run_host_controlled(self, body, stdin, recorded):
         _, config, target, audits, _ = self.fixture(body)

@@ -28,7 +28,7 @@ const env = {
   ...process.env,
   AGENTGATE_STATE_DIR: join(base, "state"),
   AGENTGATE_TRUST_DIR: join(base, "trust"),
-  AGENTGATE_WEB_DIR: join(root, "web/dist"),
+  AGENTGATE_WEB_DIR: resolve(process.env.QA_WEB_DIR || join(root, "web/dist")),
 };
 const host = "127.0.0.1";
 const listen = async (server) => {
@@ -175,6 +175,27 @@ try {
   await field("Policy file").setInputFiles(fixture);
   await button("Create version 1").click();
   await button("Export v1 JSON").waitFor();
+  await button("Test access").click();
+  await button("Evaluate").click();
+  await dialog.getByText("Allowed", { exact: true }).waitFor();
+  await dialog.getByText("public-tcp-80", { exact: true }).waitFor();
+  await button("Private IP").click();
+  assert.equal(await dialog.locator(".access-decision").count(), 0);
+  await button("Evaluate").click();
+  await dialog.getByText("pilot-lan-boundary", { exact: true }).waitFor();
+  await field("IP address").fill("example.com");
+  await button("Evaluate").click();
+  await dialog.getByText(/literal IPv4 or IPv6/).waitFor();
+  await dialog.getByRole("button", { name: "Files", exact: true }).click();
+  await dialog.getByRole("button", { name: "Protected file", exact: true }).click();
+  await button("Evaluate").click();
+  await dialog.getByText("Denied", { exact: true }).waitFor();
+  await dialog.getByText(/deny-\d+ · \/etc\/shadow/).waitFor();
+  await button("Workspace").click();
+  await button("Evaluate").click();
+  await dialog.getByText("Allowed", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
   const download = page.waitForEvent("download");
   await button("Export v1 JSON").click();
   assert.deepEqual(
@@ -185,6 +206,16 @@ try {
   await field("Reason").fill("Require encrypted web access");
   await button("Preview (dry run)").click();
   await page.locator(".preview").waitFor();
+  await button("Test staged changes").click();
+  await button("Compare results").click();
+  await dialog.getByText("default-deny", { exact: true }).waitFor();
+  assert.deepEqual(await dialog.locator(".access-decision .badge").allTextContents(), ["Allowed", "Denied"]);
+  await shot("evaluate");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot("evaluate-mobile");
+  assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth), "Evaluation overflows the dialog");
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await button("Close dialog").click();
   await button("Unstage change 1").click();
   assert(await button("Apply as version 2").isDisabled());
   assert.equal(await page.locator(".preview").count(), 0);
@@ -194,6 +225,11 @@ try {
   await button("Export v2 JSON").waitFor();
   await page.reload();
   await button("Launch with v2").waitFor();
+  await button("Test access").click();
+  await button("Evaluate").click();
+  await dialog.getByText("Denied", { exact: true }).waitFor();
+  await dialog.getByText("Saved v2", { exact: true }).waitFor();
+  await button("Close dialog").click();
   await shot("profile");
   await button("Launch with v2").click();
   await page.getByText("build-agent v2", { exact: true }).waitFor();
@@ -346,7 +382,7 @@ try {
   await login.waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS Community over HTTPS: signed state, session, SSH import/export, preview, persistence, launch handoff, draft submission, roles, identity links, audit, mobile, signed OIDC rollout, group denial, viewer sign-in, sign out",
+    "PASS Community over HTTPS: signed state, session, SSH import/export, simulation, dry-run comparison, persistence, launch handoff, draft submission, roles, identity links, audit, mobile, signed OIDC rollout, group denial, viewer sign-in, sign out",
   );
 } catch (error) {
   if (page && !page.isClosed()) {
