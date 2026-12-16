@@ -16,7 +16,7 @@ const descriptions: Record<string, string> = {
   approver: "Decide other people's launch requests",
   admin: "Manage the entire workspace",
 };
-export function Users({ epoch, refresh, subject }: { subject: string; epoch: number; refresh: () => void }) {
+export function Users({ epoch, refresh, subject, draft }: { draft?: { name?: string; state?: string; values?: string[] }; subject: string; epoch: number; refresh: () => void }) {
   const { data, error } = useData<{ items: User[] }>("users", epoch);
   const [selected, setSelected] = useState<User>();
   const [open, setOpen] = useState(false);
@@ -26,6 +26,14 @@ export function Users({ epoch, refresh, subject }: { subject: string; epoch: num
     setOpen(true);
     setFailure(undefined);
   };
+  const started = React.useRef(false);
+  React.useEffect(() => {
+    if (!draft || !data || started.current) return;
+    started.current = true;
+    const match = data.items.find(user => user.username === draft.name);
+    if (draft.state === "create" && !match) edit();
+    else if (match && draft.state !== "create") edit(match);
+  }, [data,draft]);
   const [failure, setFailure] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   async function save(event: React.FormEvent<HTMLFormElement>) {
@@ -118,7 +126,7 @@ export function Users({ epoch, refresh, subject }: { subject: string; epoch: num
             {!selected && (
               <label>
                 Username
-                <input name="username" pattern="[a-z][a-z0-9_.\-]{2,63}" required maxLength={64} />
+                <input name="username" defaultValue={draft?.name} pattern="[a-z][a-z0-9_.\-]{2,63}" required maxLength={64} />
               </label>
             )}
             <label>
@@ -133,7 +141,7 @@ export function Users({ epoch, refresh, subject }: { subject: string; epoch: num
                     type="checkbox"
                     name="roles"
                     value={role}
-                    defaultChecked={selected?.roles.includes(role) || (!selected && role === "viewer")}
+                    defaultChecked={draft?.values?.length && (selected?.username === draft.name || !selected) && (draft.state === "create" || draft.state === "update") ? draft.values.includes(role) : selected?.roles.includes(role) || (!selected && role === "viewer")}
                   />
                   <span>
                     {role}
@@ -147,7 +155,7 @@ export function Users({ epoch, refresh, subject }: { subject: string; epoch: num
             ) : (
               <>
                 <label className="check-row">
-                  <input type="checkbox" name="enabled" defaultChecked={selected?.enabled ?? true} />
+                  <input type="checkbox" name="enabled" defaultChecked={draft?.state === "disable" && selected?.username === draft.name ? false : draft?.state === "enable" && selected?.username === draft.name ? true : selected?.enabled ?? true} />
                   Enabled
                 </label>
                 <label>

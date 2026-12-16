@@ -20,7 +20,7 @@ const listen = async (server, port = 0) => {
   return server.address().port;
 };
 
-export async function localCommunity({ binary, web, httpsPort = 0, name = "Alex Morgan" }) {
+export async function localCommunity({ binary, web, httpsPort = 0, name = "Alex Morgan", modelPort }) {
   const base = await mkdtemp(join(tmpdir(), "agentgate-ui-"));
   const env = {
     HOME: base,
@@ -29,6 +29,10 @@ export async function localCommunity({ binary, web, httpsPort = 0, name = "Alex 
     AGENTGATE_TRUST_DIR: join(base, "trust"),
     AGENTGATE_WEB_DIR: web,
   };
+  if (Number.isInteger(modelPort) && modelPort > 0 && modelPort < 65536) {
+    env.AGENTGATE_AI_BASE_URL = "http://" + host + ":" + modelPort + "/v1";
+    env.AGENTGATE_AI_MODEL = "browser-test";
+  }
   const password = randomBytes(24).toString("base64url");
   const reserve = net.createServer();
   let front, child;

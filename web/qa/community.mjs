@@ -11,6 +11,7 @@ import { createInterface } from "node:readline";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { assistantFixture, testAssistant } from "./assistant.mjs";
 import { localCommunity } from "./loopback.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -20,7 +21,9 @@ const output = process.env.QA_OUTPUT;
 assert(output, "Set QA_OUTPUT to an owned artifact directory.");
 await mkdir(output, { recursive: true });
 let browser, page, issuer;
+const gateway = await assistantFixture();
 const lab = await localCommunity({
+  modelPort: gateway.address().port,
   binary,
   web: resolve(process.env.QA_WEB_DIR || join(root, "web/dist")),
 });
@@ -103,6 +106,7 @@ try {
   await dialog.getByText("Allowed", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+  await testAssistant(page, shot);
   const download = page.waitForEvent("download");
   await button("Export v1 JSON").click();
   assert.deepEqual(
@@ -303,11 +307,18 @@ try {
   assert.equal(await page.getByRole("link", { name: "Launch agent" }).count(), 0);
   await go("profiles");
   assert(await button("New profile").isDisabled());
+  await go("assistant");
+  await page.getByText("What would you like to do?").waitFor();
+  assert.equal(await page.locator(".ai-turn").count(), 0);
+  await field("Message AgentGate").fill("/deploy demo build-agent");
+  await page.keyboard.press("Enter");
+  await page.getByText("Launcher access required").waitFor();
+  assert.equal(await button("Apply change").count(), 0);
   await button("Sign out").click();
   await login.waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS Community over HTTPS: signed state, session, SSH import/export, simulation, dry-run comparison, persistence, launch handoff, draft submission, roles, identity links, audit, mobile, signed OIDC rollout, group denial, viewer sign-in, sign out",
+    "PASS Community over HTTPS: assistant, signed state, session, SSH import/export, simulation, dry-run comparison, persistence, launch handoff, draft submission, roles, identity links, audit, mobile, signed OIDC rollout, group denial, viewer sign-in, sign out",
   );
 } catch (error) {
   if (page && !page.isClosed()) {
@@ -319,4 +330,6 @@ try {
   await browser?.close();
   issuer?.stdin.end();
   await lab.close();
+  gateway.close();
+  gateway.closeAllConnections();
 }

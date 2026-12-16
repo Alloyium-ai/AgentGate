@@ -4,6 +4,10 @@ The React app in `web/` and the [CLI](CLI.md) use the [provisioning API](PROVISI
 
 ![The first-launch checklist and policy shortcuts on an empty deployment](images/overview.png)
 
+## Ask AgentGate
+
+Press **Ctrl .** or **⌘ .** anywhere in the workspace. Try “Can build-agent read /etc/shadow?” or “Block HTTP on build-agent and compare access to 1.1.1.1 on TCP port 80.” Inspect the saved and proposed decisions. Type `apply` to confirm or `cancel` to discard. The [assistant guide](ASSISTANT.md) covers model setup, local commands, deployment templates and delegated API clients.
+
 ## Choose the right policy
 
 | Workflow | Start here | Result |

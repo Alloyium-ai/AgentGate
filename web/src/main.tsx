@@ -4,7 +4,7 @@
 import packageInfo from "../package.json";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { LogOut, Menu, Search, ChevronRight, PanelsTopLeft, X } from "lucide-react";
+import { LogOut, Menu, Search, ChevronRight, PanelsTopLeft, X, Sparkles } from "lucide-react";
 import { Brand, Login, PageSearch, navigation as nav, visiblePages } from "./workspace";
 import { ApiError, SESSION_ENDED, Session, api, useCSRF, setCustomerPolicy } from "./api";
 import { Loading, ErrorBox } from "./components";
@@ -24,6 +24,8 @@ import { ProvisioningOverview } from "./prov-overview";
 import { pacedReload, parseChange, publishChange } from "./prov-api";
 import "./provisioning.css";
 import "./workspace.css";
+import { Assistant } from "./assistant";
+import "./assistant.css";
 function App() {
   const [session, setSession] = useState<Session | null>();
   const [error, setError] = useState<unknown>();
@@ -37,6 +39,7 @@ function App() {
   const [otherEpoch, setOtherEpoch] = useState(0);
   const [auditEpoch, setAuditEpoch] = useState(0);
   const [mobile, setMobile] = useState(false);
+  const [ask, setAsk] = useState(false);
   const [search, setSearch] = useState(false);
   const menu = React.useRef<HTMLButtonElement>(null);
   const closeMenu = React.useRef<HTMLButtonElement>(null);
@@ -58,6 +61,12 @@ function App() {
   }, [mobile, session?.actor.subject]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key === "." && session && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        setMobile(false);
+        if (location.hash === "#/assistant") document.getElementById("ask-input")?.focus();
+        else setAsk(true);
+      }
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "k" &&
@@ -75,6 +84,7 @@ function App() {
   }, [session]);
   const refresh = () => setEpoch((x) => x + 1);
   const navigate = (p: string) => {
+    setAsk(false);
     setSearch(false);
     location.hash = "/" + p;
     setMobile(false);
@@ -97,6 +107,7 @@ function App() {
   }, []);
   useEffect(() => {
     const listener = () => {
+      setAsk(false);
       setPath(location.hash.startsWith("#/") ? location.hash.slice(2) || "overview" : "overview");
       setMobile(false);
       window.scrollTo(0, 0);
@@ -106,7 +117,7 @@ function App() {
     return () => removeEventListener("hashchange", listener);
   }, []);
   useEffect(() => {
-    const ended = () => setSession(null);
+    const ended = () => { setAsk(false); setSession(null); };
     addEventListener(SESSION_ENDED, ended);
     return () => removeEventListener(SESSION_ENDED, ended);
   }, []);
@@ -181,6 +192,9 @@ function App() {
   const expiresSoon = session.expires && session.expires * 1000 - clock < 5 * 60 * 1000;
   let content: React.ReactNode;
   switch (section) {
+    case "assistant":
+      content = null;
+      break;
     case "targets":
       content = parts[1] ? (
         <TargetDetail key={parts[1]} id={parts[1]} actor={actor} epoch={epoch} navigate={navigate} />
@@ -361,6 +375,9 @@ function App() {
             <strong>{nav.find((n) => n.id === section)?.label || "Overview"}</strong>
           </div>
           <div className="account">
+            {section !== "assistant" && <button className="jump ask-jump" aria-label="Ask AgentGate" aria-keyshortcuts="Control+. Meta+." onClick={() => setAsk(true)}>
+              <Sparkles size={16} /><span>Ask</span><kbd>Ctrl .</kbd>
+            </button>}
             <button className="jump" aria-label="Go to page" onClick={() => setSearch(true)}>
               <Search size={16} />
               <span>Go to page</span>
@@ -402,6 +419,9 @@ function App() {
             </div>
           )}
           {Boolean(error) && <ErrorBox error={error} />} {content}
+          <Assistant key={JSON.stringify([session.actor.subject,session.actor.roles,session.expires])}
+            session={session} page={section==="assistant"} popup={ask} close={() => setAsk(false)}
+            focus={path.split("?")[0]} navigate={navigate} refresh={refresh} />
         </main>
       </div>
     </div>

@@ -18,6 +18,7 @@ import {
   LockKeyhole,
   Rocket,
   Search,
+  Sparkles,
   Server,
   ShieldCheck,
   ShieldHalf,
@@ -31,6 +32,7 @@ import { permissions } from "./prov-api";
 
 export const navigation = [
   { group: "Workspace", id: "overview", label: "Overview", icon: LayoutDashboard },
+  { group: "Workspace", id: "assistant", label: "Assistant", icon: Sparkles },
   { group: "Workspace", id: "targets", label: "Targets", icon: Server },
   { group: "Workspace", id: "launches", label: "Launches", icon: ListChecks },
   { group: "Workspace", id: "launch", label: "Launch agent", icon: Rocket },

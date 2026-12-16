@@ -61,8 +61,8 @@ function EnrollmentPanel({ enrollment, runtime }: { enrollment: Enrollment; runt
   );
 }
 
-function AddTarget({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [name, setName] = useState("");
+export function AddTarget({ onClose, onDone, initialName = "" }: { initialName?: string; onClose: () => void; onDone: () => void }) {
+  const [name, setName] = useState(initialName);
   const [reason, setReason] = useState("");
   const [runtime, setRuntime] = useState("docker-host");
   const [busy, setBusy] = useState(false);
@@ -128,7 +128,7 @@ function AddTarget({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   );
 }
 
-function ApproveKey({ target, onClose, onDone }: { target: Target; onClose: () => void; onDone: () => void }) {
+export function ApproveKey({ target, onClose, onDone }: { target: Target; onClose: () => void; onDone: () => void }) {
   const [typed, setTyped] = useState("");
   const [compared, setCompared] = useState(false);
   const [reason, setReason] = useState("");
@@ -202,7 +202,7 @@ function ApproveKey({ target, onClose, onDone }: { target: Target; onClose: () =
   );
 }
 
-function Reenroll({ target, onClose, onDone }: { target: Target; onClose: () => void; onDone: () => void }) {
+export function Reenroll({ target, onClose, onDone }: { target: Target; onClose: () => void; onDone: () => void }) {
   const [result, setResult] = useState<Enrollment>();
   const [runtime, setRuntime] = useState(target.capabilities?.includes("appliance") ? "appliance" : "docker-host");
   if (result)

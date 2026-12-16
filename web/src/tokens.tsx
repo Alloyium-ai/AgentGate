@@ -21,11 +21,11 @@ const LIFETIMES = [
 ];
 const NAME = /^[A-Za-z0-9 ._-]{1,64}$/;
 
-function CreateToken({ actor, onClose, onDone }: { actor: Actor; onClose: () => void; onDone: () => void }) {
+export function CreateToken({ actor, onClose, onDone, initialName = "", initialRoles }: { initialName?: string; initialRoles?: string[]; actor: Actor; onClose: () => void; onDone: () => void }) {
   const admin = actor.roles.includes("admin");
   const held = admin ? ROLES : ROLES.filter((r) => actor.roles.includes(r));
-  const [name, setName] = useState("");
-  const [roles, setRoles] = useState<string[]>(held.includes("launcher") ? ["launcher"] : held.slice(0, 1));
+  const [name, setName] = useState(initialName);
+  const [roles, setRoles] = useState<string[]>(initialRoles?.length ? held.filter(role => initialRoles.includes(role)) : held.includes("launcher") ? ["launcher"] : held.slice(0, 1));
   const [lifetime, setLifetime] = useState(30 * 86400);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);

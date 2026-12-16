@@ -4807,6 +4807,61 @@
       "path": "web/qa/policy-lab.mjs",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "docs/ASSISTANT.md",
+      "kind": "documentation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "internal/control/assistant_model.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/assistant_plan.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/assistant_profile.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/assistant_test.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/assistant.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/qa/assistant.mjs",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/assistant-actions.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/assistant-results.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/assistant.css",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/assistant.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

@@ -23,6 +23,7 @@ import (
 )
 
 type Server struct {
+	Assistant                *Assistant
 	Store                    *Store
 	Auth                     *Auth
 	Spool, Web, FixtureLabel string
@@ -351,6 +352,10 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 	c, err := s.prepare(r)
 	if err != nil {
 		s.problem(w, r, err, c.Operation, true)
+		return
+	}
+	if apiArea(r.URL.Path) == "assistant" {
+		s.assistant(w, r, c)
 		return
 	}
 	if r.Method != "GET" && s.provisioning(w, r, c) {

@@ -32,7 +32,7 @@ function parseProfile(text: string) {
   return value;
 }
 
-function downloadPolicy(name: string, v: ProfileVersion) {
+export function downloadPolicy(name: string, v: ProfileVersion) {
   // Use compact JSON so the downloaded base policy still fits the SSH limit.
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([JSON.stringify(v.document)], {type:"application/json"}));
@@ -41,10 +41,10 @@ function downloadPolicy(name: string, v: ProfileVersion) {
   setTimeout(()=>URL.revokeObjectURL(link.href), 1000);
 }
 
-function CreateProfile({ actor, onClose, onDone, start }: { actor: Actor; start: string; onClose: () => void; onDone: (name: string) => void }) {
+export function CreateProfile({ actor, onClose, onDone, start, initialName = "" }: { initialName?: string; actor: Actor; start: string; onClose: () => void; onDone: (name: string) => void }) {
   const p = permissions(actor);
   const presets = useResource<Presets>("access-presets");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [description, setDescription] = useState("");
   const [source, setSource] = useState(start === "import" ? "import" : "preset");
   const [preset, setPreset] = useState(start === "import" ? "" : start);
@@ -816,7 +816,7 @@ function AccessEditor({ profile, latest, actor, onApplied }: { profile: Profile;
   );
 }
 
-function DocumentVersion({ profile, latest, onClose, onDone }: { profile: Profile; latest: ProfileVersion; onClose: () => void; onDone: (n: number) => void }) {
+export function DocumentVersion({ profile, latest, onClose, onDone }: { profile: Profile; latest: ProfileVersion; onClose: () => void; onDone: (n: number) => void }) {
   const [text, setText] = useState(JSON.stringify(latest.document, null, 2));
   const [parseError, setParseError] = useState("");
   return (

@@ -1,0 +1,87 @@
+# AgentGate assistant
+
+Open **Assistant** at `/#/assistant` or press **Ctrl .** (Mac **⌘ .**) to ask from the current page. Closing the panel preserves the underlying form. Enter sends, Shift Enter inserts a line break and ↑ recalls the last message when the composer is empty.
+
+## Try a task
+
+| Say | What to expect |
+| --- | --- |
+| Can build-agent read /etc/shadow? | The saved version, decision, matched rule and reason from the policy evaluator. |
+| Block HTTP on build-agent and compare TCP to 1.1.1.1 port 80 | A dry run with the saved and proposed decisions, the exact rule changes and the request to create a version. |
+| Copy build-agent to build-restricted and disable HTTP | A new profile proposal. The original stays unchanged. New profiles require launch approval. |
+| Deploy repo-fixer with build-agent rules on build-host | A pinned launch plan if you have launch rights and the inputs exist. Supply a template, an earlier launch or an explicit image digest and command. |
+| Deploy repo-fixer with build-agent rules and disable HTTP for this run | A one-time inline policy. It requires approval and leaves the base profile unchanged. |
+| Show my active launches | The signed-in person's launches with their current states. |
+| Show the five most recent audit events | A bounded snapshot, newest first. |
+
+Examples use illustrative resource names. The assistant handles one action per turn. A single action can include multiple ordered rule edits, an evaluation or launch-specific rules. If the assistant needs more information, include the missing details in a follow-up. The model can misunderstand a request. Check the resource, version, command, arguments, mounts, secret references and effect before confirming. Use the **Exact request** and **Full preview** disclosures for the complete records.
+
+**Type `apply` or `cancel`** to act on the current proposal. The browser handles these words locally. A new question discards an outstanding proposal. Reviews expire after ten minutes. A version conflict needs a fresh preview. An interrupted submission can be retried using the same idempotency key. A committed launch may be waiting for approval or host pickup. Check its state and evidence before treating it as running or complete.
+
+**Open form** (or type `open`) continues actions that need a file, a secret, an explicit attestation, an administrator decision or structured input. These flows reuse the workspace's forms. Use them for enrollment, host key verification, imports, account and token changes, sealing secrets, full contract drafts, linked identity administration and launch or policy decisions. Contract drafts remain subject to [qualification limits](QUALIFICATION.md). The SSO planner prepares a configuration for the signed deployment process.
+
+## Who can do what
+
+Sign in with the existing local or OIDC account. The assistant uses that identity and its current roles.
+
+* Editors can create, compare, simulate, revise and restore access profiles. Viewers can inspect and test saved profiles.
+* Launchers can plan and submit jobs. The backend resolves the target, pins the policy and checks the normal approval rules. An approver cannot approve their own or a linked person's launch.
+* Administrators manage targets and access. The assistant does not install host software, issue shell commands on the control server, grant itself roles or change signed configuration.
+* A usable deployment needs an enrolled active target running the host agent, the required capabilities, a digest-pinned image and a valid v2 policy. The host can still refuse a plan if it cannot enforce it. See [provisioning](PROVISIONING.md).
+
+## Connect a model
+
+Configure the environment of the **Community server** process and restart it. Keep these settings out of browser builds. The default installation and the disposable policy lab support local shortcuts without contacting a model.
+
+| Variable | Meaning |
+| --- | --- |
+| `AGENTGATE_AI_BASE_URL` | Operator-approved OpenAI-compatible base URL such as `https://models.example.org/v1`. The server appends `/chat/completions`. |
+| `AGENTGATE_AI_MODEL` | Model identifier accepted by the gateway. Set it together with the base URL. |
+| `AGENTGATE_AI_KEY_FILE` | Optional private regular file containing only the gateway bearer key, readable by the service, mode 0600 or 0400. Use a dedicated model-scoped key. |
+| `AGENTGATE_AI_WORKLOADS_FILE` | Optional JSON object mapping up to 64 names to complete, validated [launch specs](PROVISIONING.md#launch-spec-agentgatelaunchv1). Each key must match the spec's name. Templates use stored, versioned access profiles. |
+| `AGENTGATE_AI_ALLOW_PRIVATE_HTTP` | Set to `1` only for an isolated private IP gateway when transport encryption is unavailable. HTTP exposes the model key and prompt to the network. Prefer HTTPS. Loopback IPs accept HTTP for development. |
+
+The gateway must accept non-streaming chat completions with system and user messages, temperature 0 and a 2048-token output budget. AgentGate parses one JSON intent, validates it, and may retry once within a 50-second budget. Redirects are disabled. There are three concurrent inference slots and a per-person limit of 20 messages per minute. **AI connected** indicates configured credentials and endpoint settings. Verify actual inference after a configuration change with a read-only question and check for `engine: model` in the API response.
+
+To create a template, start from a reviewed launch specification. The structure below uses an illustrative digest. Use the actual digest and program from your registry.
+
+```json
+{
+  "repo-fixer": {
+    "version": "agentgate.launch.v1",
+    "name": "repo-fixer",
+    "target": "build-host",
+    "mode": "oneshot",
+    "lifetime_seconds": 600,
+    "agent": {
+      "image": "registry.example.org/team/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "command": ["agent", "--check"],
+      "env": {},
+      "workdir": "/var/lib/agentgate/workspace"
+    },
+    "access": {"profile": "build-agent", "version": 1},
+    "mounts": [],
+    "secrets": [],
+    "approval": "required"
+  }
+}
+```
+
+An explicitly named profile resolves to its latest version unless a version is specified. A template used without an override keeps its pinned version. If no template matches, the service can reuse your most recent launch with the exact same name. It shows the source launch ID in the proposal. An explicit previous launch ID also works. Never put credentials in commands, plain environment variables, templates or chat.
+
+## Local commands and privacy
+
+`/help`, `/profiles`, `/profile NAME`, `/versions NAME`, `/targets`, `/workloads`, `/launches`, `/audit`, `/test NAME read /etc/shadow`, `/test NAME tcp 1.1.1.1 443`, `/grant NAME deny-web http` and `/deploy WORKLOAD PROFILE [TARGET]` run without inference. This works even during gateway downtime.
+
+Natural-language turns send the current message, up to six preceding natural-language prompts, page or resource context, roles, allowed action descriptions, profile names and version numbers, target names and states, preset names and template names to the configured gateway. The browser keeps the last 24 turns in memory. New chat, sign-out and reload clear the conversation. AgentGate does not persist a chat transcript. Gateway retention is governed by the gateway operator. Common credential patterns are rejected as a precaution. Avoid entering sensitive material. The model never receives session cookies, AgentGate bearer credentials, tool responses, audit rows, launch logs or stored specifications automatically. Standard evaluation, planning, denial and mutation audit records still apply.
+
+## Other agents
+
+Use a separate short-lived **API token** carrying only the roles needed for that client. It acts as its holder, subject to the holder's current permissions. Do not share a browser cookie. Signed host and evidence identities have separate protocols.
+
+1. Call `GET /api/v1/assistant` with the bearer token. The response lists available tools and whether a model is configured.
+2. Call `POST /api/v1/assistant` with the same token, `Content-Type: application/json` and a body such as `{"message":"Deploy repo-fixer with build-agent rules on build-host"}`. Optional `history` contains up to six recent user prompts. Optional `focus` is a workspace path like `profiles/build-agent`.
+3. Inspect `kind`. A `result` is live data. An `answer` is guidance. An `input` needs clarification, `blocked` explains a prerequisite and `secure` needs the protected UI. A `review` contains a proposed `request` and may include a dry-run `result`. No proposal has been submitted.
+4. Independently check the resource, expected method, allowed relative path and exact body against your client's authorization policy. Require explicit operator approval for side effects. Submit the reviewed request to the **same origin** under `/api/v1/` using the returned `method`, `path`, JSON `body`, and a fresh stable `Idempotency-Key`. When `match` is present, send `If-Match: "revision-N"` using that number. Retry only an identical submission with the same key. A second chat message cannot commit a request.
+
+The ordinary API rechecks authorization, version, identity, launch and approval constraints. Token clients cannot use the assistant to access browser-only endpoints. See the server's `/api/v1/openapi.json` for the resource contracts.

@@ -196,17 +196,19 @@ export function Policies({
   );
 }
 export function PolicyForm({
+  initialName = "",
   parent,
   policyID,
   onClose,
   onDone,
 }: {
+  initialName?: string;
   parent?: Version;
   policyID?: string;
   onClose: () => void;
   onDone: (id: string) => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [description, setDescription] = useState("");
   const [rights, setRights] = useState<Rights>(
     parent?.rights || {
@@ -821,7 +823,7 @@ function RequestReview({
     </Modal>
   );
 }
-function RequestDecision({
+export function RequestDecision({
   request: q,
   state,
   epoch,

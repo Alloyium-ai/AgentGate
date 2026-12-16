@@ -7,7 +7,7 @@ import { Empty, ErrorBox, Loading, Modal, SectionTitle } from "./components";
 import { IdentityLink, Items, ROLES, permissions, roleText, useResource } from "./prov-api";
 import { ConfirmDialog, CopyButton } from "./prov-components";
 
-type Settings = {
+export type Settings = {
   local: boolean;
   oidc: boolean;
   issuer: string;
@@ -28,7 +28,7 @@ function validIssuer(value: string) {
 
 // A deployment administrator publishes the signed file. No identity provider
 // secret, live assignment or sign-in attempt passes through the draft.
-function SSODraft({ settings, close }: { settings: Settings; close: () => void }) {
+export function SSODraft({ settings, close }: { settings: Settings; close: () => void }) {
   const [issuer, setIssuer] = useState(settings.issuer);
   const [client, setClient] = useState("");
   const [rows, setRows] = useState<Mapping[]>(() => {

@@ -11,6 +11,8 @@ import {
   PolicyDocument,
   emptyKernelDocument,
   fieldIssues,
+  initialValue,
+  resolveSchema,
   requestedAllowances,
   toPolicyYAML,
   withRequirements,
@@ -194,12 +196,14 @@ export function TargetPreview({ versionID }: { versionID: string }) {
 }
 
 export function PolicyWorkspace({
+  seed,
   actor,
   parentID,
   navigate,
   refresh,
 }: {
   actor: Actor;
+  seed?: { name?: string; baseline?: string; edits?: {action:string;values:string[]}[] };
   parentID?: string;
   navigate: (path: string) => void;
   refresh: () => void;
@@ -225,7 +229,7 @@ export function PolicyWorkspace({
     setDocument(undefined);
     setError(undefined);
     setFamily(undefined);
-    setName("");
+    setName(seed?.name || "");
     setDescription("");
     setReason("");
     setValidated(false);
@@ -246,6 +250,24 @@ export function PolicyWorkspace({
       }
       if (live) {
         setContract(current);
+        if (seed) {
+          draft = structuredClone(draft);
+          if (seed.baseline) draft.lifecycle.baseline_version = seed.baseline;
+          for (const edit of seed.edits || []) {
+            if (!["read","write","exec","deny"].includes(edit.action) || edit.values?.length !== 1) {
+              throw new Error("Draft file rules need one read, write, exec or deny action per path.");
+            }
+            const section = edit.action === "exec" ? "programs" : "files";
+            const schema = resolveSchema(current.schema.properties![section], current.schema);
+            const rule = initialValue(schema.properties!.rules.items!, current.schema);
+            rule.id = "draft-" + section + "-" + (draft[section].rules.length + 1);
+            rule.selector.path = edit.values[0];
+            rule.effect = edit.action === "deny" ? "deny" : "allow";
+            if (section === "files") rule.operations = edit.action === "deny" ? ["read", "write"] : [edit.action];
+            draft[section].rules.push(rule);
+          }
+          draft = withRequirements(draft, current.schema);
+        }
         setDocument(draft);
       }
     })().catch((error) => {
@@ -254,7 +276,7 @@ export function PolicyWorkspace({
     return () => {
       live = false;
     };
-  }, [parentID]);
+  }, [parentID, seed]);
   useEffect(() => {
     if (document && !dirty)
       setSource(format === "yaml" ? toPolicyYAML(document) : JSON.stringify(document, null, 2));

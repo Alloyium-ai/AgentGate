@@ -35,12 +35,13 @@ type rateFamily struct {
 // rateFamilies are the client-keyed families: requests per window and table
 // size. Total memory is bounded by the sum of the sizes.
 var rateFamilies = map[string]rateFamily{
-	"ip":       {ceiling: 1200, size: 4096, byAddress: true},
-	"auth":     {ceiling: 120, size: 2048, byAddress: true},
-	"password": {ceiling: 10, size: 2048, byAddress: true},
-	"hostfail": {ceiling: 120, size: 1024, byAddress: true},
-	"enroll":   {ceiling: 10, size: 1024, byAddress: true},
-	"actor":    {ceiling: 120, size: 2048},
+	"assistant": {ceiling: 20, size: 1024},
+	"ip":        {ceiling: 1200, size: 4096, byAddress: true},
+	"auth":      {ceiling: 120, size: 2048, byAddress: true},
+	"password":  {ceiling: 10, size: 2048, byAddress: true},
+	"hostfail":  {ceiling: 120, size: 1024, byAddress: true},
+	"enroll":    {ceiling: 10, size: 1024, byAddress: true},
+	"actor":     {ceiling: 120, size: 2048},
 }
 
 // hostFamilies are keyed by an authenticated host id, in one table of

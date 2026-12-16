@@ -159,12 +159,12 @@ function SealFailure({ error }: { error: unknown }) {
   return <ErrorBox error={error} />;
 }
 
-function NewSecret({ actor, onClose, onDone }: { actor: Actor; onClose: () => void; onDone: () => void }) {
+export function NewSecret({ actor, onClose, onDone, initialName = "", initialTarget = "" }: { initialName?: string; initialTarget?: string; actor: Actor; onClose: () => void; onDone: () => void }) {
   const targets = useResource<Items<Target>>("targets");
   const profiles = useResource<Items<Profile>>("profiles");
   const [support, setSupport] = useState<{ ok: boolean; missing: string[] }>();
-  const [targetID, setTargetID] = useState("");
-  const [name, setName] = useState("");
+  const [targetID, setTargetID] = useState(initialTarget);
+  const [name, setName] = useState(initialName);
   const [upstreams, setUpstreams] = useState("");
   const [header, setHeader] = useState("x-api-key");
   const [scheme, setScheme] = useState<"" | "Bearer" | "Basic">("");

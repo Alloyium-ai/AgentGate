@@ -19,6 +19,7 @@ For persistent state and real targets, use the [control plane setup](poc/ssh-dia
 
 | Goal | Where to start |
 | --- | --- |
+| Work in natural language | [**Assistant**](docs/ASSISTANT.md) or **Ctrl .** → ask to test a rule, preview a change or deploy a workload. Type `apply` to confirm. Model access is optional. |
 | Restrict an SSH or Docker workload | **Access profiles** → choose a preset or import a policy. Stage changes, review the dry run and save an immutable version. Export the base JSON or choose **Launch with vN** for a v2 profile. |
 | Check a specific IP, port or file path | **Access profiles** → select a version → **Test access**. After a dry run, use [**Test staged changes**](docs/UI.md#test-a-rule-before-saving) to compare both decisions. |
 | Review a launch | **Overview** → **Needs attention**. Review the exact version, target, mounts, secrets and lifetime. |

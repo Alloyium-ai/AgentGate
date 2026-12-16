@@ -17,7 +17,7 @@ type Response = {
 };
 type Props = { version: ProfileVersion; profileName: string; proposed?: { digest: string; edits: GrantEdit[] } };
 
-function Decision({ label, value }: { label: string; value: Outcome }) {
+export function Decision({ label, value }: { label: string; value: Outcome }) {
   const [Icon, text, tone] =
     value.effect === "allow"
       ? ([CheckCircle2, "Allowed", "allowed"] as const)

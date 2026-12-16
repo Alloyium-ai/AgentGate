@@ -28,6 +28,11 @@ func provisioningSchemas() map[string]any {
 	}
 	short := map[string]any{"type": "string", "maxLength": access.MaxValueBytes}
 	return map[string]any{
+		"AssistantInput": object([]string{"message"}, map[string]any{
+			"message": map[string]any{"type": "string", "minLength": 1, "maxLength": 4096},
+			"history": strings(6, map[string]any{"type": "string", "maxLength": 4096}),
+			"focus":   map[string]any{"type": "string", "pattern": assistantFocus.String()},
+		}),
 		"TargetInput":      object([]string{"name", "reason"}, map[string]any{"name": nameSchema(), "reason": reasonSchema()}),
 		"KeyApprovalInput": object([]string{"host_key_id", "reason"}, map[string]any{"host_key_id": map[string]any{"type": "string", "pattern": "^ed25519:[a-f0-9]{32}$"}, "reason": reasonSchema()}),
 		"ReasonInput":      object([]string{"reason"}, map[string]any{"reason": reasonSchema()}),
@@ -110,6 +115,8 @@ func provisioningSchemas() map[string]any {
 
 func provisioningOperations() []apiOperation {
 	return []apiOperation{
+		{path: "assistant", method: "get", scope: "policy:read (human session or delegated bearer)"},
+		{path: "assistant", method: "post", scope: "policy:read and action permissions (read or preview only)", body: "AssistantInput"},
 		{path: "targets", method: "get", scope: "target:read"},
 		{path: "targets", method: "post", scope: "targets:admin (human admin)", body: "TargetInput"},
 		{path: "targets/{id}", method: "get", scope: "target:read"},
@@ -192,7 +199,10 @@ func addProvisioning(api map[string]any) {
 			}
 			d["parameters"] = params
 		}
-		if len(op.path) > 6 && op.path[:6] == "hostd/" {
+		if op.path == "assistant" {
+			d["security"] = []any{map[string]any{"cookieSession": []string{}}, map[string]any{"apiToken": []string{}}}
+			d["description"] = "Return capabilities, an authorized read or an uncommitted proposal. Review and submit separately through the ordinary resource API."
+		} else if len(op.path) > 6 && op.path[:6] == "hostd/" {
 			d["security"] = []any{map[string]any{"hostSignature": []string{}}}
 		} else {
 			d["security"] = append(d["security"].([]any), map[string]any{"apiToken": []string{}})
