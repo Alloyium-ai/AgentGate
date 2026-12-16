@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:9589889b065b5bf9a0cf6a82652ebd2cf6f1c70188450f3e4ba4497b4e72d03c",
-  "source_sha256": "9589889b065b5bf9a0cf6a82652ebd2cf6f1c70188450f3e4ba4497b4e72d03c",
+  "source_id": "agentgate-community-sha256:de04e3fd3e4ab6d8a383feafd795bf560fffbf9de3dc18600bbf7cd32fe9e42b",
+  "source_sha256": "de04e3fd3e4ab6d8a383feafd795bf560fffbf9de3dc18600bbf7cd32fe9e42b",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -4363,8 +4363,8 @@
     },
     {
       "path": "ssh/Dockerfile",
-      "bytes": 2971,
-      "sha256": "c1bf72047a874857a21c819b096c3f92df6358acc1a392c89a1575ca2e0898d0"
+      "bytes": 3320,
+      "sha256": "0928b1600b18423148cd1b2303ffaa79a51295ae42525e627bfbf3e5cd5d13ea"
     },
     {
       "path": "ssh/README.md",
@@ -5236,7 +5236,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "3b8d6f6a62e91090b37a1d7185e313e444b747b63fb0220f555fd84c41b65da9"
+      "sha256": "aa4bb5fd68459046c96b0cba9fff23353e579efa383e03677bd55e469471bf13"
     }
   ]
 }

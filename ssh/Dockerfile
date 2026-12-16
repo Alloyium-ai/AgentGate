@@ -30,8 +30,6 @@ RUN chmod 0755 /opt/agentgate/tests && bun test /opt/agentgate/tests/transport.t
 FROM ${CODING_BASE_IMAGE} AS coding-target
 USER root
 HEALTHCHECK NONE
-ARG SOURCE_REVISION
-LABEL org.opencontainers.image.revision=$SOURCE_REVISION
 ENV DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 dash ca-certificates curl util-linux \
@@ -39,22 +37,27 @@ RUN apt-get update \
  && mkdir -p /var/lib/agentgate/workspace /run/agentgate/streams \
  && chmod 0711 /run/agentgate/streams \
  && chown 65534:65534 /var/lib/agentgate/workspace \
- && install -d -m 0755 /opt/agentgate \
+ && install -d -m 0755 /opt/agentgate /usr/local/share/agentgate \
  && printf 'Synthetic test fixture only.\n' > /opt/agentgate/denied.txt \
  && chmod 0444 /opt/agentgate/denied.txt
 COPY --chmod=0444 ssh/demo_agent.py /usr/local/share/agentgate/demo_agent.py
 USER 65534:65534
 WORKDIR /var/lib/agentgate/workspace
+# Open and compile the script as the runtime UID. Do not run the demo at build time.
+RUN python3 -I -B -c 'from pathlib import Path; p = Path("/usr/local/share/agentgate/demo_agent.py"); compile(p.read_bytes(), str(p), "exec")' \
+ && test -r /opt/agentgate/denied.txt && test ! -w /usr/local/share/agentgate/demo_agent.py
+ARG SOURCE_REVISION
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION
 CMD ["sleep", "infinity"]
 
 FROM oven/bun@sha256:9dba1a1b43ce28c9d7931bfc4eb00feb63b0114720a0277a8f939ae4dfc9db6f AS taskboard-bridge
-ARG SOURCE_REVISION
-LABEL org.opencontainers.image.revision=$SOURCE_REVISION
 USER root
 WORKDIR /
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 RUN install -d -m 0755 /opt/agentgate
 COPY --chmod=0444 ssh/taskboard_bridge.mts /opt/agentgate/taskboard_bridge.mts
+ARG SOURCE_REVISION
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION
 ENTRYPOINT ["/usr/local/bin/bun", "/opt/agentgate/taskboard_bridge.mts"]
 CMD []
 
