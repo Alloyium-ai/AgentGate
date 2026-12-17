@@ -90,6 +90,27 @@ class ApplianceTest(unittest.TestCase):
         self.assertIn('docker.io',data['packages'])
         self.assertIn('docker-buildx',data['packages'])
 
+    def test_direct_boot_retains_sealed_inputs(self):
+        path = Path(__file__).parent / 'appliance/boot.py'
+        spec = importlib.util.spec_from_file_location('appliance_boot', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        root = self.directory()
+        for item in ('vmlinuz', 'initrd', 'cmdline'):
+            (root / item).write_text(item)
+        with patch.object(module, 'BOOT', root), patch.dict(os.environ, AGENTGATE_BOOT_TARGET='a'*32), \
+                patch('os.getpid', return_value=1), patch.object(module, 'sealed_input') as seal:
+            args = module.direct_boot()
+            self.assertEqual(args[2:], ['-kernel', '/proc/1/fd/80', '-initrd', '/proc/1/fd/81', '-append', 'cmdline'])
+            self.assertEqual(seal.call_count, 2)
+        if hasattr(os, 'memfd_create'):
+            fd = os.open('/dev/null', os.O_RDONLY)
+            self.addCleanup(os.close, fd)
+            module.sealed_input(root / 'initrd', fd)
+            self.assertEqual(os.read(fd, 12), b'initrd')
+            with self.assertRaises(PermissionError):
+                os.write(fd, b'changed')
+
     def test_guest_archive_root_custody_preserves_private_mode(self):
         import tarfile
         from appliance_guest import guest_owner

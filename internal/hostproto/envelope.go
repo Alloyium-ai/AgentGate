@@ -31,11 +31,12 @@ import (
 
 // Message domains. Each one names exactly one payload type.
 const (
-	DomainEnroll = "agentgate.hostd.enroll.v1" // host -> service, EnrollRequest, signed by the new host key
-	DomainPoll   = "agentgate.hostd.poll.v1"   // host -> service, PollRequest
-	DomainEvents = "agentgate.hostd.events.v1" // host -> service, EventsRequest
-	DomainJob    = "agentgate.hostd.job.v1"    // service -> host, Job, signed by the service job key
-	DomainResync = "agentgate.hostd.resync.v1" // host -> service, ResyncRequest
+	DomainAttestation = "agentgate.attestation.v1"  // independent verifier -> control, HostReport
+	DomainEnroll      = "agentgate.hostd.enroll.v1" // host -> service, EnrollRequest, signed by the new host key
+	DomainPoll        = "agentgate.hostd.poll.v1"   // host -> service, PollRequest
+	DomainEvents      = "agentgate.hostd.events.v1" // host -> service, EventsRequest
+	DomainJob         = "agentgate.hostd.job.v1"    // service -> host, Job, signed by the service job key
+	DomainResync      = "agentgate.hostd.resync.v1" // host -> service, ResyncRequest
 )
 
 const signaturePrefix = "agentgate-hostproto-v1"
@@ -97,7 +98,7 @@ func signingInput(domain, keyID string, payload []byte) []byte {
 
 func knownDomain(domain string) bool {
 	switch domain {
-	case DomainEnroll, DomainPoll, DomainEvents, DomainJob, DomainResync:
+	case DomainEnroll, DomainPoll, DomainEvents, DomainJob, DomainResync, DomainAttestation:
 		return true
 	}
 	return false

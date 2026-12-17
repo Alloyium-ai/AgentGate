@@ -1,14 +1,51 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Dan Metcalf
 """Boot only the owned persistent QEMU disk; handle Docker stop through ACPI."""
+import fcntl
 import json
+import os
 from pathlib import Path
+import re
+import shutil
 import signal
 import socket
 import subprocess
 import time
 
 ROOT = Path('/state')
+BOOT = Path('/opt/agentgate/boot')
+
+
+def sealed_input(source, fd):
+    # PID 1 retains the immutable bytes for an observer outside the guest.
+    # The verifier hashes the sealed fds, never a replacement file on disk.
+    tmp = os.memfd_create('agentgate-' + source.name, os.MFD_ALLOW_SEALING | os.MFD_CLOEXEC)
+    try:
+        with source.open('rb') as src, os.fdopen(tmp, 'wb', closefd=False) as dest:
+            shutil.copyfileobj(src, dest)
+        # Linux UAPI values (some Python builds omit the seal constants).
+        # F_ADD_SEALS, F_SEAL_SEAL | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE
+        fcntl.fcntl(tmp, getattr(fcntl, 'F_ADD_SEALS', 1033), 0x0f)
+        os.lseek(tmp, 0, os.SEEK_SET)
+        os.dup2(tmp, fd, inheritable=False)
+    finally:
+        if tmp != fd:
+            os.close(tmp)
+
+
+def direct_boot():
+    target = os.getenv('AGENTGATE_BOOT_TARGET')
+    if target is None:
+        return []
+    if not re.fullmatch('[0-9a-f]{32}', target) or os.getpid() != 1:
+        raise ValueError('direct boot requires a target id and PID 1 supervisor')
+    cmdline = (BOOT / 'cmdline').read_text(encoding='ascii').strip()
+    if not re.fullmatch('[ -~]{1,2047}', cmdline):
+        raise ValueError('invalid direct boot command line')
+    sealed_input(BOOT / 'vmlinuz', 80)
+    sealed_input(BOOT / 'initrd', 81)
+    return ['-name', 'agentgate-' + target, '-kernel', '/proc/1/fd/80',
+            '-initrd', '/proc/1/fd/81', '-append', cmdline]
 
 def run(args):
     subprocess.run(args, check=True, timeout=30)
@@ -55,7 +92,7 @@ def main():
     process = subprocess.Popen(['qemu-system-x86_64', '-enable-kvm', '-cpu', 'host', '-m', '3072', '-smp', '2',
         '-drive', 'file=/state/disk.qcow2,if=virtio', '-drive', 'file=/state/seed.img,format=raw,if=virtio',
         '-netdev', 'user,id=n1,hostfwd=tcp:127.0.0.1:23265-:22', '-device', 'virtio-net-pci,netdev=n1',
-        '-monitor', 'unix:/state/monitor.sock,server=on,wait=off', '-nographic'])
+        '-monitor', 'unix:/state/monitor.sock,server=on,wait=off', '-nographic'] + direct_boot())
     def stop(_number, _frame):
         try:
             with socket.socket(socket.AF_UNIX) as client:

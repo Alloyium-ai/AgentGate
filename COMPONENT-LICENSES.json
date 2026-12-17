@@ -4917,6 +4917,26 @@
       "path": "web/src/guard-activity.tsx",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "cmd/agentgate-verifier/main_linux_test.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "cmd/agentgate-verifier/main_linux.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/hostproto/attestation_test.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/hostproto/attestation.go",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

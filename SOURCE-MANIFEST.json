@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:de04e3fd3e4ab6d8a383feafd795bf560fffbf9de3dc18600bbf7cd32fe9e42b",
-  "source_sha256": "de04e3fd3e4ab6d8a383feafd795bf560fffbf9de3dc18600bbf7cd32fe9e42b",
+  "source_id": "agentgate-community-sha256:0db4deeb6e04a28dd1a044a5fa6d129101c170a1e9f7922c38efe8dd536915ce",
+  "source_sha256": "0db4deeb6e04a28dd1a044a5fa6d129101c170a1e9f7922c38efe8dd536915ce",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -120,6 +120,16 @@
       "path": "cmd/agentgate-hostd/main.go",
       "bytes": 10950,
       "sha256": "f1fe87286d2fcfbf3d96f1e80cbf6da05361a889aade15ebd7f3ad79e50f66bd"
+    },
+    {
+      "path": "cmd/agentgate-verifier/main_linux_test.go",
+      "bytes": 2082,
+      "sha256": "d0ed1731998d172244d62c53460b6d174c9c3d9f67c6837c67ea7111b001f072"
+    },
+    {
+      "path": "cmd/agentgate-verifier/main_linux.go",
+      "bytes": 10282,
+      "sha256": "93a2827037bf3e8a1c6b2f1d45d2b0f3f60d1468c55da1cdcbbadf45a282a83c"
     },
     {
       "path": "cmd/agentgate/main_test.go",
@@ -278,8 +288,8 @@
     },
     {
       "path": "COMPONENT-LICENSES.json",
-      "bytes": 116947,
-      "sha256": "b3e471d6501d74e9edd01bd90fecb35ee4321df8de535a05036b159ebd71f0c1"
+      "bytes": 117427,
+      "sha256": "dfdcc312093812beaa7b0d529d8e5027af38e2a6c9e511bede514781c7c212c1"
     },
     {
       "path": "compose.yaml",
@@ -1967,14 +1977,24 @@
       "sha256": "3b251f7b11562403eb2cefc8f530df605465e9c289d68fa7b718e7bb84ded7c2"
     },
     {
+      "path": "internal/hostproto/attestation_test.go",
+      "bytes": 1995,
+      "sha256": "b62d639e39d6975e1fcbdd4522faba1914837f74a11eee7ae3bd6a86a1af5296"
+    },
+    {
+      "path": "internal/hostproto/attestation.go",
+      "bytes": 2739,
+      "sha256": "2464ccb28fc0a081d2ca3b8efc4225e58d1d0ff3e0dcd7c0a85603843843b0f3"
+    },
+    {
       "path": "internal/hostproto/broker_test.go",
       "bytes": 13744,
       "sha256": "113a78830e30d6497e046b9af9be4b57aa8f1a3c69c00feea34c4a7848c7a2d2"
     },
     {
       "path": "internal/hostproto/envelope.go",
-      "bytes": 8717,
-      "sha256": "82e2950eb9e6e87797cc6993f5dbeed9d8e4ea76aeb764e49b3368b0f438e673"
+      "bytes": 8857,
+      "sha256": "09c0230f5f12bde7c48ee9b58eeb5d50086e097b31b21ee6210ef255d9a1bbe0"
     },
     {
       "path": "internal/hostproto/events.go",
@@ -4123,8 +4143,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/appliance/boot.py",
-      "bytes": 3627,
-      "sha256": "46e6cbddd820c035c5eab7af8d12f76ace75c425811cfd5f5cfbb96d6141b6f4"
+      "bytes": 5152,
+      "sha256": "5c22ed51be0f1a72aa8f73c0fd16871dfdb2ef40ac9b7f76941790c2f08f22da"
     },
     {
       "path": "poc/ssh-diagnostic/appliance/Dockerfile",
@@ -4263,8 +4283,8 @@
     },
     {
       "path": "poc/ssh-diagnostic/test_appliance.py",
-      "bytes": 10899,
-      "sha256": "7bf36f648d1b150f0df72967d6c3de7d8777619778de9bb71baf6939f7c47a0d"
+      "bytes": 12063,
+      "sha256": "2287af5b938aa57112bc7bf4f68041e8ca0e122b70f6ea7e98a251e6efc3a722"
     },
     {
       "path": "poc/ssh-diagnostic/test_gateway.py",
@@ -5236,7 +5256,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "aa4bb5fd68459046c96b0cba9fff23353e579efa383e03677bd55e469471bf13"
+      "sha256": "4d96cde00207390be3494fac82360b5a277404f605a50a3bafdc7281317fa805"
     }
   ]
 }
