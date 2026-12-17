@@ -5017,6 +5017,16 @@
       "path": "internal/control/oneshot-policy.json",
       "kind": "metadata",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "tools/pilot-value.html",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/qa/pilot-value.mjs",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

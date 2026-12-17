@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:5d56a1fc6dcce3691e1bfa4a8841c80a50c0445b94dcb4442f928093e06b1360",
-  "source_sha256": "5d56a1fc6dcce3691e1bfa4a8841c80a50c0445b94dcb4442f928093e06b1360",
+  "source_id": "agentgate-community-sha256:22c94b850b81c65a4199aae164ffc294ad6393886f6e4c634f2213883b8270e2",
+  "source_sha256": "22c94b850b81c65a4199aae164ffc294ad6393886f6e4c634f2213883b8270e2",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -288,8 +288,8 @@
     },
     {
       "path": "COMPONENT-LICENSES.json",
-      "bytes": 119253,
-      "sha256": "5dc90c915ebac4f1847911bd21eb125472c1bce9ad7ee10326595dfa0a530d91"
+      "bytes": 119463,
+      "sha256": "044691f2d1b8e8a5a878c2c9e893ea0e9faf242991de642d3fe1263be973c730"
     },
     {
       "path": "compose.yaml",
@@ -368,8 +368,8 @@
     },
     {
       "path": "docs/ENTERPRISE.md",
-      "bytes": 10351,
-      "sha256": "c17957ed17c3745cebf97863d29f1002d00647836e9d03fb356b16bd3985422a"
+      "bytes": 10675,
+      "sha256": "c6c6c393e38b2c2af0750c40b19fb53d6b55886cc447903b3630a987b2e71e0e"
     },
     {
       "path": "docs/HOST-ATTESTATION.md",
@@ -4492,6 +4492,11 @@
       "sha256": "5eb9b01f55fd91d58b7a1a1d085557e60574311e00fdc33a37b7cb5fa4b644ea"
     },
     {
+      "path": "tools/pilot-value.html",
+      "bytes": 18764,
+      "sha256": "5b4f3ad11b8f91fa2df7d4300f450da5c4da55c3df14c7ae73b682f4c66581ca"
+    },
+    {
       "path": "tools/sbom.mjs",
       "bytes": 7619,
       "sha256": "51933771c7db40b4d08b073d9cc7db3cb175ef8892c719701e6b959c0d6dc4cf"
@@ -4730,6 +4735,11 @@
       "path": "web/qa/loopback.mjs",
       "bytes": 4637,
       "sha256": "afccf9f5378387447a603566b3e02694aa24e94965ab3f8edda8bc8743bb4802"
+    },
+    {
+      "path": "web/qa/pilot-value.mjs",
+      "bytes": 2551,
+      "sha256": "6457bcb26780e45c201a8da1623c152624d4e18b726ce22517bc5708a1fd153d"
     },
     {
       "path": "web/qa/policy-lab.mjs",
@@ -5336,7 +5346,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "6cf19dcc9766f425dde2c8f5fb719972c6bd8928fe596e4052e01be67e44f983"
+      "sha256": "0b7d05159686d9c23f353d8b720549d15b70258f5e19820959534e885ad481ce"
     }
   ]
 }

@@ -38,6 +38,8 @@ Measure runs per month, hands-on minutes saved per run, hours spent maintaining 
 
 ## A pilot with a decision at the end
 
+Open the [pilot worksheet](../tools/pilot-value.html) from a local checkout in a browser. Replace the example with measurements from the pilot. Compare the first-year break-even fee, the value after rollout and lower adoption. The worksheet sends no data and saves no inputs. Printed results contain the figures you enter.
+
 1. Pick one build workflow and one investigation workflow. Record current time to grant access, median review wait, time to revoke, and time to reconstruct one decision.
 2. Have a developer request a versioned profile. Have a second person review the diff and a security owner inspect the actor, policy digest, target, lifetime, outcome and any missing evidence. Repeat with an intentionally denied change.
 3. Measure the same tasks again, plus the proportion of launches using reviewed versions and the number of unreviewed exceptions. Show missing receipts separately. An approval or a compiled guard does not prove enforcement.
