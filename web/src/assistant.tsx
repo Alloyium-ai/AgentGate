@@ -49,6 +49,12 @@ const liveCommand =
   /^(?:(?:please|i want to|can you|i would like to) +)?(?:launch|start|run) +(?:a +|the +)?(?:live +)?demo(?: +agent)?(?: +for me)?[.!?]?$|^\/live-demo$/i;
 const ciCommand =
   /^(?:(?:please|can you) +)?(?:(?:check|show|run) +(?:the +)?(?:(?:demo|pinned) +)?(?:pr +)?ci(?: +(?:status|checks?))?|check +(?:the +)?(?:pinned +)?pr +checks|launch +(?:a +)?ci +agent|\/ci)[.!?]?$/i;
+// Send the whole request for server-side validation, including any unexpected
+// arguments. Never turn a rejected One-Shot shortcut into a planner prompt.
+const oneShotRequest =
+  /^(?:(?:please|can you|i want to) +)?(?:(?:launch|start|run) +(?:(?:a|the) +)?(?:fleet +)?one[ -]?shot|\/one-?shot)\b/i;
+const liveRequest = (text: string) =>
+  liveCommand.test(text) || ciCommand.test(text) || oneShotRequest.test(text);
 const credential =
   /-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:sk-[a-z0-9_-]{10,}|agt(?:enr|api|tok)?_[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{10,}|github_pat_[a-z0-9_]{12,}|eyJ[a-z0-9_-]{8,}\.[a-z0-9_-]{6,}\.|bearer\s+\S{5,})|(?:passw(?:or)?d|api[-_ ]?key|access[-_ ]?token|client[-_ ]?secret|authorization|private[-_ ]?key|cookie|token|secret)["']?\s*(?:[:=]|\bis\s)\s*\S|https?:\/\/[^\s/]+:[^\s/]+@/i;
 const readableError = (e: unknown) =>
@@ -75,9 +81,13 @@ function receipt(data: Record<string, any>) {
 
 export function Assistant({ session, page, popup, close, focus, navigate, refresh }: Props) {
   const active = page || popup;
-  const config = useResource<{ ai: boolean; tools: string[]; live_demo?: boolean; ci_check?: boolean }>(
-    active ? "assistant" : null,
-  );
+  const config = useResource<{
+    ai: boolean;
+    tools: string[];
+    live_demo?: boolean;
+    ci_check?: boolean;
+    oneshot_report?: boolean;
+  }>(active ? "assistant" : null);
   const canDemo = !!config.data?.live_demo;
   const profiles = useResource<Items<Profile>>(active ? "profiles" : null);
   const name =
@@ -95,7 +105,9 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
   const locked = useRef(false);
   const last = turns.at(-1);
   const pending = last && !last.status && review(last.reply) ? last : undefined;
-  const checks = usePlanPolicyCheck(pending?.reply?.tool === "launch" ? pending.reply.result?.plan : undefined);
+  const checks = usePlanPolicyCheck(
+    pending?.reply?.tool === "launch" ? pending.reply.result?.plan : undefined,
+  );
   const canApply = pending?.reply?.tool !== "launch" || (checks.checked && !checks.bad.length);
   const ai = !!config.data?.ai;
   const tools = config.data?.tools || [];
@@ -245,7 +257,7 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
     setHelp(false);
     setDraft("");
     const history = turns
-      .filter((t) => t.reply && !t.prompt.startsWith("/"))
+      .filter((t) => t.reply && !t.prompt.startsWith("/") && !liveRequest(t.prompt))
       .slice(-6)
       .map((t) => t.prompt);
     const resource = page && last?.reply?.link?.includes("/") ? last.reply.link : focus;
@@ -253,7 +265,7 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
     while (history.length && bytes(JSON.stringify(body)) > 24000) history.shift();
     setTurns((prev) => [...prev.slice(-23), { id, prompt: text, created: Date.now() }]);
     try {
-      const live = liveCommand.test(text) || ciCommand.test(text);
+      const live = liveRequest(text);
       const reply = await api<Reply>(
         live ? "assistant/live-demo" : "assistant",
         "POST",
@@ -270,7 +282,7 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
       } else
         change(id, {
           error: controller.signal.aborted
-            ? liveCommand.test(text) || ciCommand.test(text)
+            ? liveRequest(text)
               ? "Stopped waiting. Check Launches before retrying."
               : "Stopped. No changes were submitted."
             : readableError(e),
@@ -324,7 +336,11 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
           text: "Read checks for the pinned commit in a guarded run",
           prompt: "Check PR CI status",
         }
-      : { icon: History, label: "Review activity", text: ai ? "Show the five most recent audit events" : "/audit" },
+      : {
+          icon: History,
+          label: "Review activity",
+          text: ai ? "Show the five most recent audit events" : "/audit",
+        },
   ];
   const pendingLabel =
     pending?.reply?.kind === "secure"
@@ -417,17 +433,31 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
             </span>
             <h1>What would you like to do?</h1>
             <p>
-              {config.data?.ci_check
-                ? "Check the pinned PR commit or launch a demo agent. Both start immediately with the locked policy. Other deployments start with a review."
-                : canDemo
-                  ? "Launch a demo agent to watch the host enforce its policy. The demo submits immediately. Other deployments start with a review."
-                  : ai
-                    ? "Ask about access, change a policy or plan a deployment. You review changes before they take effect."
-                    : config.loading
-                      ? "Checking your workspace…"
-                      : "Use a local command below. Natural language requires a configured model gateway."}
+              {config.data?.oneshot_report
+                ? "Start a guarded agent or test a policy. Reports, checks and demos run immediately. Other deployments start with a review."
+                : config.data?.ci_check
+                  ? "Check the pinned PR commit or launch a demo agent. Both start immediately with the locked policy. Other deployments start with a review."
+                  : canDemo
+                    ? "Launch a demo agent to watch the host enforce its policy. The demo submits immediately. Other deployments start with a review."
+                    : ai
+                      ? "Ask about access, change a policy or plan a deployment. You review changes before they take effect."
+                      : config.loading
+                        ? "Checking your workspace…"
+                        : "Use a local command below. Natural language requires a configured model gateway."}
             </p>
             <div className="ai-examples">
+              {config.data?.oneshot_report && (
+                <button className="ai-oneshot" onClick={() => send("Run One-Shot report")}>
+                  <Sparkles size={19} />
+                  <span>
+                    <strong>Run One-Shot report</strong>
+                    <small>
+                      Ask the fleet agent for a next step based on live CI status. Read-only · 2 min limit
+                    </small>
+                  </span>
+                  <ArrowUpRight size={15} />
+                </button>
+              )}
               {examples.map(({ icon: Icon, label, text, prompt }) => (
                 <button key={label} disabled={!config.data} onClick={() => send(prompt || text)}>
                   <Icon size={19} />
@@ -467,13 +497,15 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
                     ) : !reply ? (
                       <span className="ai-wait">
                         <LoaderCircle size={16} />
-                        {ciCommand.test(prompt)
-                          ? "Checking the VM and preparing the CI agent…"
-                          : liveCommand.test(prompt)
-                            ? "Preparing a guarded test run…"
-                            : /^(?:\/demo|run (?:a )?demo)|\bdemo\b/i.test(prompt)
-                              ? "Checking the policy and drafting sample release notes…"
-                              : "Checking your request…"}
+                        {oneShotRequest.test(prompt)
+                          ? "Checking the VM and preparing the One-Shot report…"
+                          : ciCommand.test(prompt)
+                            ? "Checking the VM and preparing the CI agent…"
+                            : liveCommand.test(prompt)
+                              ? "Preparing a guarded test run…"
+                              : /^(?:\/demo|run (?:a )?demo)|\bdemo\b/i.test(prompt)
+                                ? "Checking the policy and drafting sample release notes…"
+                                : "Checking your request…"}
                       </span>
                     ) : (
                       <>
@@ -534,7 +566,8 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
                               </button>
                             </div>
                             <small>
-                              Type <kbd>apply</kbd> or <kbd>cancel</kbd>. A new question replaces this proposal.
+                              Type <kbd>apply</kbd> or <kbd>cancel</kbd>. A new question replaces this
+                              proposal.
                             </small>
                           </div>
                         )}
@@ -615,8 +648,8 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
           </div>
         </form>
         <small className="ai-privacy">
-          {ai ? "The model receives your message, recent prompts, roles and workspace names. " : ""}History clears
-          on reload.
+          {ai ? "The model receives your message, recent prompts, roles and workspace names. " : ""}History
+          clears on reload.
         </small>
       </div>
     </section>

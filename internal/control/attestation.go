@@ -196,9 +196,9 @@ func (s *Store) checkDispatch(tx *sql.Tx, target Target, job hostproto.Job, firs
 // Replay the cryptographic verification at the original acceptance time,
 // using the immutable event and current trust pin. Never fetch a fresh
 // attestation for a historical run or render a stored boolean as proof.
-func (s *Store) dispatchEvidence(l Launch) (*Attestation, error) {
+func (s *Store) dispatchEvidence(q queryer, l Launch) (*Attestation, error) {
 	var raw, jobID string
-	err := s.DB.QueryRow("SELECT e.data,j.id FROM launch_events e JOIN jobs j ON j.launch_id=e.launch_id AND j.type='launch' WHERE e.launch_id=? AND e.kind='attestation' AND e.actor=? ORDER BY e.seq DESC LIMIT 1", l.ID, verifierActor).Scan(&raw, &jobID)
+	err := q.QueryRow("SELECT e.data,j.id FROM launch_events e JOIN jobs j ON j.launch_id=e.launch_id AND j.type='launch' WHERE e.launch_id=? AND e.kind='attestation' AND e.actor=? ORDER BY e.seq DESC LIMIT 1", l.ID, verifierActor).Scan(&raw, &jobID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

@@ -31,6 +31,68 @@ func liveFixture(t *testing.T, required bool) (*provFixture, *fakeHost, Operatio
 
 const liveBody = `{"message":"launch a demo agent"}`
 
+func TestOneShotReportBinding(t *testing.T) {
+	f, h, editor := liveFixture(t, false)
+	cfg := f.srv.Assistant.live
+	path := os.Getenv("AGENTGATE_LIVE_DEMO_FILE")
+	const body = `{"message":"Run One-Shot report"}`
+	const shortcut = `{"message":"/oneshot"}`
+	livePost(t, f, editor, newID(), body, 403)
+	reportImage := "report@sha256:" + strings.Repeat("c", 64)
+	cfg.RelayKey = strings.Repeat("1a", 32)
+	for _, tc := range []struct{ image, commit string }{
+		{reportImage, ""}, {cfg.Image, strings.Repeat("d", 64)}, {"report:latest", strings.Repeat("d", 64)},
+	} {
+		cfg.OneShotImage, cfg.CICommit = tc.image, tc.commit
+		if err := os.WriteFile(path, must(json.Marshal(cfg)), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, e := loadLiveDemo(path); e == nil {
+			t.Error("accepted an incomplete report binding")
+		}
+	}
+	cfg.OneShotImage = reportImage
+	if err := os.WriteFile(path, must(json.Marshal(cfg)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.srv.Assistant.live = must(loadLiveDemo(path))
+	livePost(t, f, editor, newID(), shortcut, 403)
+	testVerifier(t, f, false)
+	connectAssistant(t, f, func(string) string { t.Error("report was sent to the planner"); return "" })
+	if !f.srv.oneShotEnabled(editor) || f.srv.oneShotEnabled(f.launcher()) {
+		t.Fatal("unexpected capability")
+	}
+	for _, actor := range []Operation{f.human("oidc:other", "editors"), f.launcher()} {
+		livePost(t, f, actor, newID(), body, 403)
+	}
+	tok := f.token(editor, "editor")
+	resp, _ := f.apiRequest("POST", "/api/v1/assistant/live-demo", tok, []byte(shortcut))
+	if resp.StatusCode != 403 {
+		t.Fatal("accepted a token")
+	}
+	for _, bad := range []string{`{"message":"do not run one-shot"}`, `{"message":"run one-shot and post"}`, `{"message":"/oneshot","prompt":"write"}`} {
+		livePost(t, f, editor, newID(), bad, 422)
+	}
+	livePost(t, f, editor, "", body, 428)
+	key := newID()
+	result := livePost(t, f, editor, key, body, 200)
+	if livePost(t, f, editor, key, body, 200)["launch_id"] != result["launch_id"] || result["strategy"] != "oneshot" {
+		t.Fatal(result)
+	}
+	livePost(t, f, editor, newID(), shortcut, 409)
+	jobs := h.poll()
+	if len(jobs) != 1 || jobs[0].LaunchID != result["launch_id"] {
+		t.Fatal("expected one report")
+	}
+	l := must(f.s.LaunchDetail(jobs[0].LaunchID))
+	spec, _, _, e := ValidateLaunchSpec(l.Spec)
+	if e != nil || l.Name != "oneshot-report" || spec.Agent.Image != reportImage || l.Attestation == nil || l.Attestation.Status != "verified" ||
+		len(spec.Mounts)+len(spec.Secrets)+len(spec.Agent.Env) != 0 || spec.LifetimeSeconds != 120 || spec.Mode != "oneshot" ||
+		strings.Join(spec.Agent.Command, " ") != "python3 -I -B -u /usr/local/share/agentgate/demo_agent.py oneshot "+cfg.CICommit {
+		t.Fatal("wrong report binding", e)
+	}
+}
+
 func livePost(t *testing.T, f *provFixture, op Operation, key, body string, want int) map[string]any {
 	t.Helper()
 	req := must(http.NewRequest("POST", f.http.URL+"/api/v1/assistant/live-demo", strings.NewReader(body)))

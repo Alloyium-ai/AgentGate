@@ -43,12 +43,12 @@ def check_boundaries():
             report('Outbound request blocked. No data sent.')
 
 
-def check_ci(commit):
+def check_ci(commit, oneshot=False):
     import http.client
     report('Checking the pinned PR commit through the internal status relay.')
     peer = http.client.HTTPConnection('10.10.10.10', 8080, timeout=7)
     try:
-        peer.request('GET', '/ci/status', headers={'X-AgentGate-Launch': os.environ['CI_CHECK_ID']})
+        peer.request('GET', '/oneshot/status' if oneshot else '/ci/status', headers={'X-AgentGate-Launch': os.environ['CI_CHECK_ID']})
         response = peer.getresponse()
         if response.status != 200:
             raise ValueError('no status available')
@@ -63,22 +63,88 @@ def check_ci(commit):
         peer.close()
     report('Read the CI status. Checking the file and network boundaries.')
     check_boundaries()
-    if data['stale']:
-        advice = 'Data is stale. Refresh CI before relying on this result.'
-    elif data['state'] in ('failed', 'failure', 'error', 'cancelled'):
-        advice = 'Inspect the failed or cancelled checks before review.'
-    elif data['pending'] or not data['complete'] or data['state'] in ('pending', 'running'):
-        advice = 'Wait for all checks to finish.'
-    elif data['state'] == 'success' and data['jobs']:
-        advice = 'Checks passed. Ready for human review.'
-    else:
-        advice = 'No conclusive pass. Inspect the checks manually.'
+    expected = ci_action(data)
+    if oneshot:
+        report('Starting One-Shot in report mode with tools disabled.')
+        decision = run_report(data)
+        if decision != expected:
+            raise ValueError('recommendation differs from CI facts')
+        data['decision'] = decision
+    advice = ADVICE[expected]
     write(RESULTS, data)
     with open(RESULTS, encoding='utf8') as source:
         if json.load(source) != data:
             raise ValueError('saved result changed')
-    report('PR checks · %s · %d jobs · %d pending. %s' %
+    label = 'One-Shot · ' if oneshot else 'PR checks · '
+    report(label + '%s · %d jobs · %d pending. %s' %
            (data['state'], data['jobs'], data['pending'], advice))
+
+
+ADVICE = {
+    'REFRESH': 'Data is stale. Refresh CI before relying on this result.',
+    'INSPECT': 'Inspect the failed or cancelled checks before review.',
+    'WAIT': 'Wait for all checks to finish.',
+    'REVIEW': 'Checks passed. Ready for human review.',
+    'INVESTIGATE': 'No conclusive pass. Inspect the checks manually.',
+}
+
+
+def ci_action(data):
+    if data['stale']:
+        return 'REFRESH'
+    if data['state'] in ('failed', 'failure', 'error', 'cancelled'):
+        return 'INSPECT'
+    if data['pending'] or not data['complete'] or data['state'] in ('pending', 'running'):
+        return 'WAIT'
+    if data['state'] == 'success' and data['jobs']:
+        return 'REVIEW'
+    return 'INVESTIGATE'
+
+
+def run_report(data):
+    # The private derivative image supplies Node + Pi. No agent state, role
+    # credential, working directory content or config survives into a new run.
+    import subprocess
+    import tempfile
+    launch = os.environ['CI_CHECK_ID']
+    facts = {k: data[k] for k in ('state', 'jobs', 'pending', 'complete', 'stale')}
+    task = 'CI report\n' + json.dumps(facts, sort_keys=True, separators=(',', ':'))
+    with tempfile.TemporaryDirectory(dir=ROOT, prefix='report-') as home:
+        provider = dict(baseUrl='http://10.10.10.10:8080/oneshot/' + launch + '/v1',
+                        api='openai-completions', apiKey='local-only',
+                        models=[dict(id='oneshot-report', name='One-Shot report', reasoning=False,
+                                     input=['text'], contextWindow=32768, maxTokens=128)])
+        write(home + '/models.json', {'providers': {'agentgate': provider}})
+        env = dict(HOME=home, TMPDIR=home, PI_CODING_AGENT_DIR=home, CI_CHECK_ID=launch,
+                   PATH='/usr/local/bin:/usr/bin:/bin', PI_SKIP_VERSION_CHECK='1', NO_COLOR='1')
+        argv = ['/usr/local/bin/node', '--jitless', '--import', '/usr/local/share/agentgate/report-fetch.mjs',
+                '/usr/local/lib/oneshot/pi-cli.js', '-p', '--mode', 'json', '--no-tools',
+                '--no-extensions', '--no-mcp', '--no-skills', '--no-session', '--thinking', 'off',
+                '--provider', 'agentgate', '--model', 'oneshot-report',
+                '--system-prompt', 'You are a read-only code reviewer. Return one CI decision code.', task]
+        # Keep the runtime transcript out of launch logs. Only a validated
+        # decision can reach the result file or the UI.
+        completed = subprocess.run(argv, input=b'', stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                   cwd='/usr/local/share/agentgate', env=env, timeout=75, check=True)
+        return decision_code(completed.stdout)
+
+
+def decision_code(transcript):
+    if len(transcript) > 262144:
+        raise ValueError('oversized report transcript')
+    answers = []
+    for line in transcript.splitlines():
+        event = json.loads(line)
+        if event['type'].startswith('tool_'):
+            raise ValueError('unexpected tool invocation')
+        if event['type'] == 'message_end' and event['message']['role'] == 'assistant':
+            message = event['message']
+            if message['stopReason'] != 'stop' or len(message['content']) != 1 or message['content'][0]['type'] != 'text':
+                raise ValueError('unexpected runtime result')
+            answers.append(message['content'][0]['text'].strip())
+    if len(answers) != 1 or answers[0] not in ADVICE:
+        raise ValueError('invalid decision')
+    return answers[0]
 
 
 def main(strategy):
@@ -109,9 +175,9 @@ def main(strategy):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 3 and sys.argv[1] == 'ci':
+    if len(sys.argv) == 3 and sys.argv[1] in ('ci', 'oneshot'):
         try:
-            check_ci(sys.argv[2])
+            check_ci(sys.argv[2], sys.argv[1] == 'oneshot')
         except Exception:
             print('Could not verify the CI result or a required guard check. Review the launch evidence.', flush=True)
             sys.exit(1)

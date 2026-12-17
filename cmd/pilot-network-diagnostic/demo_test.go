@@ -34,3 +34,15 @@ func TestStatusRelayOnlyAtReviewedPort(t *testing.T) {
 		t.Fatal(b.String())
 	}
 }
+
+func TestReportRuntimeDecision(t *testing.T) {
+	var b bytes.Buffer
+	f := newDemoFeed(&b)
+	for i, path := range []string{"/usr/local/bin/other", "/usr/local/bin/node", "/usr/local/bin/node"} {
+		f.file(denial{Sequence: uint64(i + 1), Operation: "execute", Path: path, Rule: 4}, true)
+	}
+	f.close()
+	if b.String() != "agentgate.guard.v1 execute allow /usr/local/bin/node 2 4\n" {
+		t.Fatal(b.String())
+	}
+}

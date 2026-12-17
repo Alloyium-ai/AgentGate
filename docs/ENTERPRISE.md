@@ -15,6 +15,27 @@ Keep local sign-in, one OIDC provider, role mapping, version history, two-person
 
 **Pricing hypothesis** — charge a fixed pilot fee, credit it against an annual organization subscription, and price additional capacity in bands of active managed targets. Count a unique target once in a month when it accepts its first authorized job. Exclude enrollment attempts, denied requests and idle targets. Agree on how to count replacement hosts before quoting an autoscaling fleet. Include reviewers and auditors without extra seats. Validate the metric with design partners before building billing.
 
+## What a hosted product could manage
+
+Start with an installation the customer operates in their own network. Offer setup, tested upgrades, incident support and evidence reviews. A customer with several installations may then want a hosted console to find out which sites are out of date, where policy differs and which runs need investigation. Test demand for that service with a manual report before building it. A customer who prohibits outbound traffic should be able to buy the same support and use an offline release bundle.
+
+**Keep launch authority local.** The current Community service stores launch arguments, identities, policy documents and job logs. Hosting that database would expose sensitive material even if every worker stayed on customer hardware. The following split is a design proposal. Community has no multitenant cloud service or automatic cross-site reporting.
+
+| Function | Customer network | Optional hosted service |
+| --- | --- | --- |
+| Installation | Verify a release, pin keys, approve the change and roll back locally | Publish signed releases and compatibility advisories |
+| Policy | Resolve local identities and resources, evaluate rules and approve each rollout | Distribute proposed templates and compare customer-assigned version labels |
+| Execution | Own queue, checkout, prompt, inference routing, credentials, host enrollment, verifier and stop controls | No job submission path or signing keys for customer launches |
+| Investigation | Store raw events, agent output and receipts. Open records in the local UI under local authentication | Show opt-in counts of missing receipts, enforcement mismatches and expired checks by site alias |
+
+Make the first connector outbound-only. Let the customer inspect exactly what it will send. Start with a random site alias, software version, reporting period and aggregate counts. Treat even those counts as sensitive. Omit hostnames, identities, repository and ticket references, paths, prompts, IPs, hashes of sensitive values and free text. Scope each connector to one tenant, bound retention, test deletion and isolate support access. No connection means the hosted view is **stale**. The last locally approved policy and its expiry rules continue to apply. Require independent customer approval of changes even if a vendor account is compromised.
+
+### Test the offer with a disposable coding agent
+
+Use one recurring workflow, for example a read-only CI report. Let the team choose its own model endpoint. Verify the actual destination and data sent, including any model provider's logging. Ask the security lead to trace a run from the approved profile to host decisions, the independent boot check and teardown. Explain which evidence is missing. A job that only forwards work elsewhere cannot establish confinement of that remote worker.
+
+Measure runs per month, hands-on minutes saved per run, hours spent maintaining the installation, and incident or audit preparation time. Compare time saved at the customer's loaded labor rate with annual fees and operating cost. Count active work separately from waiting on a queue. Treat avoided breaches as an unpriced benefit. If the time saving is too small, test a workflow with more manual reviews before expanding the installation.
+
 ## A pilot with a decision at the end
 
 1. Pick one build workflow and one investigation workflow. Record current time to grant access, median review wait, time to revoke, and time to reconstruct one decision.

@@ -4972,6 +4972,41 @@
       "path": "web/qa/fixtures/api/launch-attested.json",
       "kind": "metadata",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/oneshot_test.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/oneshot.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "poc/ssh-diagnostic/oneshot.py",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "poc/ssh-diagnostic/test_oneshot.py",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "ssh/report-fetch.mjs",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "ssh/tests/report-fetch.test.mjs",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "ssh/tests/test_report.py",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

@@ -80,6 +80,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc(method+" /api/v1/", s.api)
 	}
 	mux.HandleFunc("POST /api/v1/hostd/", s.hostd)
+	mux.HandleFunc("POST /api/v1/oneshot/report", s.oneShotReport)
 	mux.HandleFunc("GET /", s.static)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-Request-ID")

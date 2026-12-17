@@ -34,7 +34,14 @@ func (f *demoFeed) close() { close(f.lines); <-f.done }
 const demoRoot = "/var/lib/agentgate/workspace/"
 
 func (f *demoFeed) file(d denial, allowed bool) {
-	if f == nil || d.Sequence == 0 || (d.Operation != "read" && d.Operation != "write") {
+	if f == nil || d.Sequence == 0 {
+		return
+	}
+	if d.Operation == "execute" && d.Path == "/usr/local/bin/node" {
+		f.record(d.Operation, d.Path, d.Sequence, d.Rule, allowed)
+		return
+	}
+	if d.Operation != "read" && d.Operation != "write" {
 		return
 	}
 	switch d.Path {

@@ -622,6 +622,8 @@ func (s *Store) createLaunch(op Operation, raw []byte, demo *liveDemoRun) (any, 
 		op.Reason = "Launch the fixed demo agent"
 		if demo.strategy == "ci" {
 			op.Reason = "Read the pinned commit's CI status with the guarded agent"
+		} else if demo.strategy == "oneshot" {
+			op.Reason = "Run the pinned One-Shot report agent on projected CI status"
 		}
 		raw = demo.config.spec(demo.strategy)
 	}
@@ -1162,7 +1164,7 @@ func (s *Store) LaunchDetail(id string) (Launch, error) {
 		return Launch{}, err
 	}
 	l.Spec, l.Policy = json.RawMessage(canonical), json.RawMessage(l.policy)
-	l.Attestation, err = s.dispatchEvidence(l.Launch)
+	l.Attestation, err = s.dispatchEvidence(s.DB, l.Launch)
 	return l.Launch, err
 }
 

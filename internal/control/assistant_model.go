@@ -86,6 +86,10 @@ func AssistantFromEnv() (*Assistant, error) {
 var assistantSecret = regexp.MustCompile(`(?i)(-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:sk-[a-z0-9_-]{10,}|agt(?:enr|api|tok)?_[A-Za-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{10,}|github_pat_[a-z0-9_]{12,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\.|bearer\s+\S{5,})|(?:passw(?:or)?d|api[-_ ]?key|access[-_ ]?token|client[-_ ]?secret|authorization|private[-_ ]?key|cookie|token|secret)["']?\s*(?:[:=]|\bis\s)\s*\S|https?://[^\s/]+:[^\s/]+@)`)
 
 func (a *Assistant) infer(ctx context.Context, system string, input AssistantInput) (assistantIntent, error) {
+	return a.inferAttempts(ctx, system, input, 2)
+}
+
+func (a *Assistant) inferAttempts(ctx context.Context, system string, input AssistantInput, attempts int) (assistantIntent, error) {
 	var out assistantIntent
 	select {
 	case a.slots <- struct{}{}:
@@ -96,7 +100,7 @@ func (a *Assistant) infer(ctx context.Context, system string, input AssistantInp
 	ctx, cancel := context.WithTimeout(ctx, 50*time.Second)
 	defer cancel()
 	data, _ := json.Marshal(input)
-	for attempt := 0; attempt < 2; attempt++ {
+	for attempt := 0; attempt < attempts; attempt++ {
 		if ctx.Err() != nil {
 			break
 		}
@@ -149,7 +153,7 @@ func (a *Assistant) infer(ctx context.Context, system string, input AssistantInp
 			}
 		}
 		system += "\nYour response could not be parsed. Return one JSON object and only documented fields. No markdown."
-		if attempt == 1 {
+		if attempt == attempts-1 {
 			return out, fail(422, "assistant_format", "The model returned an invalid action. Nothing was applied. Rephrase the request or use a shortcut.")
 		}
 	}

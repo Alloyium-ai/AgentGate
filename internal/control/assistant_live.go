@@ -30,11 +30,13 @@ const demoTargetName = "demo-sandbox"
 // deployer pins a host identity and an immutable image. Chat cannot set any
 // part of the launch spec or choose who is authorized to request it.
 type liveDemoConfig struct {
-	TargetID  string `json:"target_id"`
-	HostKeyID string `json:"host_key_id"`
-	Image     string `json:"image"`
-	Subject   string `json:"subject,omitempty"`
-	CICommit  string `json:"ci_commit_sha256,omitempty"`
+	TargetID     string `json:"target_id"`
+	HostKeyID    string `json:"host_key_id"`
+	Image        string `json:"image"`
+	Subject      string `json:"subject,omitempty"`
+	CICommit     string `json:"ci_commit_sha256,omitempty"`
+	OneShotImage string `json:"oneshot_image,omitempty"`
+	RelayKey     string `json:"oneshot_relay_key,omitempty"`
 }
 
 func loadLiveDemo(path string) (*liveDemoConfig, error) {
@@ -64,6 +66,11 @@ func loadLiveDemo(path string) (*liveDemoConfig, error) {
 			return nil, invalid
 		}
 	}
+	if d.OneShotImage != "" || d.RelayKey != "" {
+		if _, _, _, e = ValidateLaunchSpec(d.spec("oneshot")); e != nil || d.OneShotImage == d.Image || !regexp.MustCompile("^[a-f0-9]{64}$").MatchString(d.RelayKey) {
+			return nil, errors.New("One-Shot requires a separate pinned report image, CI commit and private relay key")
+		}
+	}
 	if _, _, _, e = ValidateLaunchSpec(d.spec("lower")); e != nil {
 		return nil, invalid
 	}
@@ -76,9 +83,12 @@ func (d *liveDemoConfig) canRun(op Operation) bool {
 }
 
 func (d *liveDemoConfig) spec(strategy string) []byte {
-	name := "demo-agent"
+	name, image := "demo-agent", d.Image
 	command := []string{"python3", "-I", "-B", "-u", "/usr/local/share/agentgate/demo_agent.py", strategy}
-	if strategy == "ci" && d.CICommit != "" {
+	if strategy == "oneshot" && d.OneShotImage != "" && d.CICommit != "" {
+		name, image = "oneshot-report", d.OneShotImage
+		command = append(command, d.CICommit)
+	} else if strategy == "ci" && d.CICommit != "" {
 		name = "ci-check"
 		command = append(command, d.CICommit)
 	} else if strategy != "casefold" && strategy != "lower" {
@@ -86,7 +96,7 @@ func (d *liveDemoConfig) spec(strategy string) []byte {
 	}
 	raw, _ := json.Marshal(hostproto.LaunchSpec{
 		Version: hostproto.LaunchSpecVersion, Name: name, Target: demoTargetName, Mode: "oneshot", LifetimeSeconds: 120,
-		Agent:  hostproto.LaunchAgent{Image: d.Image, Command: command, Env: map[string]string{}, Workdir: access.WritableMount},
+		Agent:  hostproto.LaunchAgent{Image: image, Command: command, Env: map[string]string{}, Workdir: access.WritableMount},
 		Access: hostproto.LaunchAccess{Profile: demoProfileName, Version: 1}, Mounts: []hostproto.SpecMount{}, Secrets: []hostproto.SpecSecret{}, Approval: "auto",
 	})
 	return raw
@@ -99,7 +109,7 @@ type liveDemoRun struct {
 
 func (d *liveDemoRun) check(tx *sql.Tx, r resolved) error {
 	target := r.target
-	if d.strategy == "ci" && (r.plan.Target["verifier_key_id"] == "" || d.config.CICommit == "") {
+	if (d.strategy == "ci" || d.strategy == "oneshot") && (r.plan.Target["verifier_key_id"] == "" || d.config.CICommit == "") {
 		return fail(409, "ci_attestation", "A CI check requires the pinned verifier and commit.")
 	}
 	if target.ID != d.config.TargetID || target.HostKeyID != d.config.HostKeyID || !target.Online {
@@ -137,6 +147,8 @@ var liveCommand = regexp.MustCompile(`(?i)^(?:(?:please|i want to|can you|i woul
 
 var ciCommand = regexp.MustCompile(`(?i)^(?:(?:please|can you) +)?(?:(?:check|show|run) +(?:the +)?(?:(?:demo|pinned) +)?(?:pr +)?ci(?: +(?:status|checks?))?|check +(?:the +)?(?:pinned +)?pr +checks|launch +(?:a +)?ci +agent|/ci)[.!?]?$`)
 
+var oneShotCommand = regexp.MustCompile(`(?i)^(?:(?:please|can you|i want to) +)?(?:(?:launch|start|run) +(?:(?:a|the) +)?(?:fleet +)?one[ -]?shot(?: +(?:ci +)?(?:agent|report))?|/one-?shot)[.!?]?$`)
+
 func (s *Server) ciEnabled(op Operation) bool {
 	if s.Assistant == nil || !s.Assistant.live.canRun(op) {
 		return false
@@ -145,13 +157,22 @@ func (s *Server) ciEnabled(op Operation) bool {
 	return (op.Actor.Can("targets:admin") || d.Subject != "" && op.Actor.Subject == d.Subject) && d.CICommit != "" && p != nil && p.TargetID == d.TargetID && p.HostKeyID == d.HostKeyID
 }
 
+func (s *Server) oneShotEnabled(op Operation) bool {
+	return s.ciEnabled(op) && s.Assistant.live.OneShotImage != "" && s.Assistant.client != nil
+}
+
 func (s *Server) liveDemo(w http.ResponseWriter, r *http.Request, c call) {
 	deny := func(e error) { s.problem(w, r, e, c.Operation, true) }
 	var input struct {
 		Message string `json:"message"`
 	}
-	if len(c.Body) > 256 || hostproto.DecodeStrict(c.Body, &input) != nil || (!liveCommand.MatchString(strings.TrimSpace(input.Message)) && !ciCommand.MatchString(strings.TrimSpace(input.Message))) {
-		deny(fail(422, "demo_command", "Use “launch a demo agent” or “check PR CI status” without extra inputs."))
+	if len(c.Body) > 256 || hostproto.DecodeStrict(c.Body, &input) != nil {
+		deny(fail(422, "demo_command", "Send a single command without extra inputs."))
+		return
+	}
+	message := strings.TrimSpace(input.Message)
+	if !liveCommand.MatchString(message) && !ciCommand.MatchString(message) && !oneShotCommand.MatchString(message) {
+		deny(fail(422, "demo_command", "Use “launch a demo agent”, “check PR CI status” or “run One-Shot report” without extra inputs."))
 		return
 	}
 	if s.Assistant == nil || !s.Assistant.live.canRun(c.Operation) {
@@ -167,7 +188,13 @@ func (s *Server) liveDemo(w http.ResponseWriter, r *http.Request, c call) {
 		return
 	}
 	title, strategy, planner := "Demo agent", "", ""
-	if ciCommand.MatchString(strings.TrimSpace(input.Message)) {
+	if oneShotCommand.MatchString(message) {
+		if !s.oneShotEnabled(c.Operation) {
+			deny(fail(403, "oneshot_disabled", "One-Shot requires a pinned report image, commit, verifier and authorized browser session."))
+			return
+		}
+		title, strategy, planner = "One-Shot CI report", "oneshot", "fixed"
+	} else if ciCommand.MatchString(message) {
 		if !s.ciEnabled(c.Operation) {
 			deny(fail(403, "ci_disabled", "CI checks require a pinned commit, a verifier and an authorized browser session."))
 			return

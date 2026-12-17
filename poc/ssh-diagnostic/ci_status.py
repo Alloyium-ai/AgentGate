@@ -19,6 +19,7 @@ WINDOW = Path('/run/agentgate-ci-window')
 CONFIG = Path('/etc/agentgate/ci-status.json')
 ROUTE = re.compile(r'/ci/([a-zA-Z0-9_.-]+)/([a-zA-Z0-9_.-]+)/commit/([a-f0-9]{40})')
 COMMAND = ['python3', '-I', '-B', '-u', '/usr/local/share/agentgate/demo_agent.py', 'ci']
+REPORT = COMMAND[:5] + ['oneshot']
 STATES = {'success', 'failure', 'failed', 'pending', 'error', 'cancelled', 'running', 'skipped'}
 
 
@@ -29,11 +30,12 @@ def status_window(host, launch, deadline):
     No host file or upstream credentials are mounted in the workload.
     """
     args = launch['command']
-    if args[:6] != COMMAND:
+    report = args[:6] == REPORT
+    if not report and args[:6] != COMMAND:
         yield launch
         return
     if (len(args) != 7 or not re.fullmatch('[a-f0-9]{64}', args[6]) or
-            launch['name'] != 'ci-check' or launch['mode'] != 'oneshot' or
+            launch['name'] != ('oneshot-report' if report else 'ci-check') or launch['mode'] != 'oneshot' or
             launch['mounts'] or launch['env'] or launch['broker'] or launch['taskboard_bridge'] or
             launch['spec_lifetime_seconds'] != 120 or launch['workdir'] != '/var/lib/agentgate/workspace'):
         raise ValueError('unapproved status launch shape')
@@ -46,8 +48,9 @@ def status_window(host, launch, deadline):
     if set(networks) != {host.settings['network']} or container['Image'] != launch['image_id']:
         raise ValueError('status target or network differs')
     ip = str(ipaddress.IPv4Address(networks[host.settings['network']]['IPAddress']))
-    meta = dict(image=launch['image'], commit=args[6], ip=ip, launch=launch['launch_id'],
-                deadline=min(deadline, time.monotonic_ns() + 30_000_000_000))
+    seconds = 100 if report else 30
+    meta = dict(image=launch['image'], commit=args[6], ip=ip, launch=launch['launch_id'], report=report,
+                deadline=min(deadline, time.monotonic_ns() + seconds * 1_000_000_000))
     with tempfile.NamedTemporaryFile(dir=WINDOW.parent, mode='w', delete=False) as window:
         try:
             fcntl.flock(window, fcntl.LOCK_EX)
@@ -63,7 +66,7 @@ def status_window(host, launch, deadline):
             Path(window.name).unlink(missing_ok=True)
 
 
-def current_window(client, launch):
+def current_window(client, launch, *, report=False):
     with WINDOW.open() as file:
         info = os.fstat(file.fileno())
         if (info.st_uid or not stat.S_ISREG(info.st_mode) or info.st_mode & 0o022 or
@@ -73,8 +76,9 @@ def current_window(client, launch):
             fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:
             data = json.load(file)
-            if (data['ip'] == client and data['launch'] == launch and
-                    0 < data['deadline'] - time.monotonic_ns() <= 30_000_000_000):
+            seconds = 100 if report else 30
+            if (data['ip'] == client and data['launch'] == launch and data['report'] is report and
+                    0 < data['deadline'] - time.monotonic_ns() <= seconds * 1_000_000_000):
                 return data
     raise ValueError('no active status launch')
 

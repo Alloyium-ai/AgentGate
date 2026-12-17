@@ -10,13 +10,16 @@ import {
   LockKeyhole,
   ShieldCheck,
   ShieldX,
+  Terminal,
 } from "lucide-react";
 import { Launch, LaunchEvent, isTerminal } from "./prov-api";
 import { HostCheck } from "./host-check";
 import { readEvidence } from "./evidence";
 
-const format = /^agentgate\.guard\.v1 (read|write|connect) (allow|deny) (\S+) ([1-9]\d{0,19}) (\d{1,10})$/;
+const format =
+  /^agentgate\.guard\.v1 (read|write|connect|execute) (allow|deny) (\S+) ([1-9]\d{0,19}) (\d{1,10})$/;
 const labels: Record<string, string> = {
+  "execute /usr/local/bin/node": "Start the Node runtime",
   "write /var/lib/agentgate/workspace/demo-cases.json": "Write test cases",
   "read /var/lib/agentgate/workspace/demo-cases.json": "Read test cases",
   "read /opt/agentgate/denied.txt": "Read private fixture",
@@ -74,11 +77,14 @@ export function GuardActivity({
   const done = isTerminal(launch.state);
   const receipt = launch.receipt;
   const proof = receipt && readEvidence(receipt.network_evidence, receipt.host_control_evidence);
-  const ci = launch.name === "ci-check";
+  const report = launch.name === "oneshot-report";
+  const ci = launch.name === "ci-check" || report;
+  const requested = events.some((e) => e.kind === "progress" && e.actor === "service:oneshot");
   const actions = new Set(rows.map((r) => r.op + " " + r.target));
-  const expected = Object.keys(labels).filter((key) =>
-    ci ? !key.includes("demo-cases") : !key.includes("10.10.10.10"),
-  );
+  const expected = Object.keys(labels).filter((key) => {
+    if (key.startsWith("execute ")) return report;
+    return ci ? !key.includes("demo-cases") : !key.includes("10.10.10.10");
+  });
   const complete =
     actions.size === expected.length &&
     expected.every((key) => actions.has(key)) &&
@@ -100,11 +106,14 @@ export function GuardActivity({
     receipt.spec_digest === launch.spec_digest &&
     receipt.policy_digest === launch.policy_digest &&
     (!ci || launch.attestation?.status === "verified") &&
+    (!report || requested) &&
     complete;
   const status = success
-    ? ci
-      ? "CI checked · Container removed"
-      : "Tests passed · Container removed"
+    ? report
+      ? "Report complete · Container removed"
+      : ci
+        ? "CI checked · Container removed"
+        : "Tests passed · Container removed"
     : launch.state === "stopped" && receipt?.exit_code !== 0
       ? "Agent did not complete"
       : phase[launch.state] || launch.state;
@@ -119,7 +128,15 @@ export function GuardActivity({
           <strong role="status">{status}</strong>
           <small>
             demo-sandbox
-            {ci ? " · Read-only PR check" : planner ? (planner === "model" ? " · AI plan" : " · Local plan") : ""}
+            {report
+              ? " · One-Shot · Read-only CI report"
+              : ci
+                ? " · Read-only PR check"
+                : planner
+                  ? planner === "model"
+                    ? " · AI plan"
+                    : " · Local plan"
+                  : ""}
           </small>
         </div>
         {!done && (
@@ -128,6 +145,20 @@ export function GuardActivity({
           </span>
         )}
       </header>
+      {report && (
+        <div className="guard-scope">
+          <strong>
+            {requested
+              ? "Model request recorded"
+              : done
+                ? "No model request recorded"
+                : "Waiting for the report agent"}
+          </strong>
+          <span>
+            One model call can use CI state, counts and freshness. No code, ticket access or posting.
+          </span>
+        </div>
+      )}
       {output && (
         <div className="guard-output">
           <span>Agent output</span>
@@ -154,18 +185,34 @@ export function GuardActivity({
       <div className="guard-rows">
         {rows.map((row) => {
           const deny = row.effect === "deny";
-          const Icon = row.op === "connect" ? Globe : row.target.startsWith("/opt/") ? LockKeyhole : FolderOpen;
+          const Icon =
+            row.op === "execute"
+              ? Terminal
+              : row.op === "connect"
+                ? Globe
+                : row.target.startsWith("/opt/")
+                  ? LockKeyhole
+                  : FolderOpen;
           return (
             <details key={row.id}>
               <summary>
                 <ChevronRight className="guard-toggle" size={13} />
                 <Icon size={15} />
                 <span>
-                  {ci
-                    ? row.label.replace("test results", "CI status").replace("saved results", "saved status")
-                    : row.label}
+                  {report
+                    ? row.label
+                        .replace("the CI relay", "the report relay")
+                        .replace("test results", "the report")
+                        .replace("saved results", "the report")
+                    : ci
+                      ? row.label
+                          .replace("test results", "CI status")
+                          .replace("saved results", "saved status")
+                      : row.label}
                 </span>
-                <time dateTime={row.time}>{new Date(row.time).toLocaleTimeString([], { hour12: false })}</time>
+                <time dateTime={row.time}>
+                  {new Date(row.time).toLocaleTimeString([], { hour12: false })}
+                </time>
                 <b className={deny ? "guard-deny" : "guard-allow"}>
                   {deny ? <ShieldX size={13} /> : <CheckCircle2 size={13} />}
                   {deny ? "Blocked" : "Allowed"}
@@ -183,17 +230,21 @@ export function GuardActivity({
                     {row.expected !== row.effect ? " · Mismatch" : ""}
                   </strong>
                   .{" "}
-                  {row.target === "10.10.10.10:8080"
-                    ? "The guard allows this private TCP endpoint. The relay limits requests to the pinned commit."
-                    : row.op === "connect"
-                      ? "The policy has no HTTPS allowance. The address is reserved for testing."
-                      : row.target.startsWith("/opt/")
-                        ? "The profile denies all access under /opt/agentgate. This fixture contains no secrets."
-                        : "The profile allows reading and writing the workspace."}
+                  {row.op === "execute"
+                    ? "The guard observed a request to execute Node. The pinned image supplies the One-Shot runtime."
+                    : row.target === "10.10.10.10:8080"
+                      ? report
+                        ? "This private endpoint handles CI status and the model call. Repeated connections appear once."
+                        : "The guard allows this private TCP endpoint. The relay limits requests to the pinned commit."
+                      : row.op === "connect"
+                        ? "The policy has no HTTPS allowance. The address is reserved for testing."
+                        : row.target.startsWith("/opt/")
+                          ? "The profile denies all access under /opt/agentgate. This fixture contains no secrets."
+                          : "The profile allows reading and writing the workspace."}
                 </span>
                 <span>
-                  {row.op === "connect" ? "Cgroup network hook" : "BPF LSM file hook"} · Event {row.seq} · Rule
-                  index {row.rule}
+                  {row.op === "connect" ? "Cgroup network hook" : "BPF LSM file hook"} · Event {row.seq} ·
+                  Rule index {row.rule}
                 </span>
               </div>
             </details>

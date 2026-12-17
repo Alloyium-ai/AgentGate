@@ -54,6 +54,7 @@ var AuditCatalog = []AuditAction{
 	{"secret.store.failed", "secret:<id>", "The host refused a sealed secret (replay, rollback, stale, wrong target or value), or its receipt did not match."},
 	{"launch.planned", "launch-plan", "A launch plan was resolved without creating a launch."},
 	{"launch.created", "launch:<id>", "A launch was created from a spec."},
+	{"launch.report.requested", "launch:<id>", "The relay consumed a guarded report's single model request."},
 	{"launch.approved", "launch:<id>", "A second human approved a launch."},
 	{"launch.rejected", "launch:<id>", "A second human rejected a launch."},
 	{"launch.stop.requested", "launch:<id>", "A stop was requested (idempotent)."},
