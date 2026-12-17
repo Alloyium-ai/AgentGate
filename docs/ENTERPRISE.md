@@ -15,6 +15,28 @@ Keep local sign-in, one OIDC provider, role mapping, version history, two-person
 
 **Pricing hypothesis** — charge a fixed pilot fee, credit it against an annual organization subscription, and price additional capacity in bands of active managed targets. Count a unique target once in a month when it accepts its first authorized job. Exclude enrollment attempts, denied requests and idle targets. Agree on how to count replacement hosts before quoting an autoscaling fleet. Include reviewers and auditors without extra seats. Validate the metric with design partners before building billing.
 
+## What the subscription would add
+
+Community already manages multiple targets in one installation. A customer can use its APIs commercially and build their own automation. Keep the local enforcement, stop, inspection and export paths usable without a subscription. The proposed paid software would coordinate separately administered teams and installations under rules the customer owns. Ship it as a separate service that can run entirely in the customer's network.
+
+| Job for the customer | Available in Community | Proposed subscription deliverable |
+| --- | --- | --- |
+| Give a team control of its own agents | Assign roles, version profiles and review individual changes | Scope administrators and reviewers to teams. Apply mandatory organization rules above team profiles. Show the effective permissions and the owner of each rule before a change. |
+| Withdraw a permission across the company | Change a profile and inspect or stop individual launches | Find every affected version and live job across installations. Stage a signed change, track local acceptance and show which jobs still have the previous permission. Assign exceptions to an owner and expire them automatically. |
+| Demonstrate compliance over a quarter | Inspect launch records, host receipts, boot checks and audit exports | Reconcile the launch inventory against required approvals, policy versions and receipts. Route gaps to owners, schedule evidence delivery to customer storage and track delivery failures. Keep independent boot checks separate from host observations. |
+| Keep agents running after an upgrade | Build from source, run the diagnostic checks and investigate failures | Maintain tested combinations of agent, image, kernel and policy. Supply signed compatibility reports, an upgrade procedure, a rollback bundle and a contracted response time for regressions. |
+
+### First paid workflow to validate
+
+Ask a security lead to prohibit **writable host folders for review agents** across two installations. Work with one connected site and one disconnected site. Include one running job on an older policy and one approved exception with an expiry.
+
+1. Preview the affected profiles, queued launches and running jobs. Obtain the customer's required approvals. Block a team override of the organization rule on all managed submission paths, including API and chat.
+2. Each site verifies and accepts the authorized change locally. Recheck queued jobs before dispatch. Stop or drain older jobs according to the approved plan. Keep outstanding jobs visible until a matching receipt confirms cleanup.
+3. Show disconnected sites as unconfirmed. Reconcile after reconnection, remove the exception on expiry and report any incomplete evidence. A policy version change alone cannot withdraw a permission from a running process.
+4. Export the complete list of sites, checks, exceptions and unresolved issues with links to local evidence. Compare the administrator time and time to confirmed withdrawal against the existing manual procedure.
+
+Test that workflow with a design partner before expanding to billing, identity automation or a hosted console. The subscription should fund continuous testing and maintenance of the supported versions. One practical test is whether a Node agent still completes its guarded task after an upgrade while denied resources stay blocked. Record the exact image, relevant kernel checks, observed decisions, event loss and cleanup.
+
 ## What a hosted product could manage
 
 Start with an installation the customer operates in their own network. Offer setup, tested upgrades, incident support and evidence reviews. A customer with several installations may then want a hosted console to find out which sites are out of date, where policy differs and which runs need investigation. Test demand for that service with a manual report before building it. A customer who prohibits outbound traffic should be able to buy the same support and use an offline release bundle.

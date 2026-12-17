@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:22c94b850b81c65a4199aae164ffc294ad6393886f6e4c634f2213883b8270e2",
-  "source_sha256": "22c94b850b81c65a4199aae164ffc294ad6393886f6e4c634f2213883b8270e2",
+  "source_id": "agentgate-community-sha256:819fc1c7f45b880a792370e370c3c65c9edc64590ed1f7d32ab1ea9eef0c64d8",
+  "source_sha256": "819fc1c7f45b880a792370e370c3c65c9edc64590ed1f7d32ab1ea9eef0c64d8",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -368,8 +368,8 @@
     },
     {
       "path": "docs/ENTERPRISE.md",
-      "bytes": 10675,
-      "sha256": "c6c6c393e38b2c2af0750c40b19fb53d6b55886cc447903b3630a987b2e71e0e"
+      "bytes": 14124,
+      "sha256": "560b07c68c4ecee2e7ef81ab51ee6c8b7cf1a910b9fa0c19eae7eac5656c3152"
     },
     {
       "path": "docs/HOST-ATTESTATION.md",
@@ -5346,7 +5346,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "0b7d05159686d9c23f353d8b720549d15b70258f5e19820959534e885ad481ce"
+      "sha256": "0c6c08ab8c13155e0ba5825b9027100a5cf45299bce6e4ab8802d6a4bb4d9d22"
     }
   ]
 }
