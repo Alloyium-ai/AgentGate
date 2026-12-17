@@ -115,16 +115,16 @@ def run_report(data):
                         models=[dict(id='oneshot-report', name='One-Shot report', reasoning=False,
                                      input=['text'], contextWindow=32768, maxTokens=128)])
         write(home + '/models.json', {'providers': {'agentgate': provider}})
+        write(home + '/settings.json', {'quietStartup': True})
         env = dict(HOME=home, TMPDIR=home, PI_CODING_AGENT_DIR=home, CI_CHECK_ID=launch,
-                   PATH='/usr/local/bin:/usr/bin:/bin', PI_SKIP_VERSION_CHECK='1', NO_COLOR='1')
+                   PATH='/usr/local/bin:/usr/bin:/bin', PI_OFFLINE='1', LANG='C.UTF-8', TERM='dumb', NO_COLOR='1')
         argv = ['/usr/local/bin/node', '--jitless', '--import', '/usr/local/share/agentgate/report-fetch.mjs',
-                '/usr/local/lib/oneshot/pi-cli.js', '-p', '--mode', 'json', '--no-tools',
-                '--no-extensions', '--no-mcp', '--no-skills', '--no-session', '--thinking', 'off',
-                '--provider', 'agentgate', '--model', 'oneshot-report',
-                '--system-prompt', 'You are a read-only code reviewer. Return one CI decision code.', task]
+                '/usr/local/lib/oneshot/pi/dist/bundle/cli.js', '-p', '--mode', 'json', '--no-tools',
+                '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-themes',
+                '--no-context-files', '--offline', '--no-session', '--model', 'agentgate/oneshot-report']
         # Keep the runtime transcript out of launch logs. Only a validated
         # decision can reach the result file or the UI.
-        completed = subprocess.run(argv, input=b'', stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        completed = subprocess.run(argv, input=task.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                    cwd='/usr/local/share/agentgate', env=env, timeout=75, check=True)
         return decision_code(completed.stdout)
 

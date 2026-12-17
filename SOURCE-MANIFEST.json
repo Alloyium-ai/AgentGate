@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:81b29bb689a7c9f67d83f074709e2f3ff98c2e8bbb59e83dadffd7c986a8b7f2",
-  "source_sha256": "81b29bb689a7c9f67d83f074709e2f3ff98c2e8bbb59e83dadffd7c986a8b7f2",
+  "source_id": "agentgate-community-sha256:4e720aa2e7ee4ae2284f59f3fd606eca853aef9d7c001f0ceda454a338723f43",
+  "source_sha256": "4e720aa2e7ee4ae2284f59f3fd606eca853aef9d7c001f0ceda454a338723f43",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -348,8 +348,8 @@
     },
     {
       "path": "docs/ASSISTANT.md",
-      "bytes": 23231,
-      "sha256": "219db001ba148d91811408cddd571e85e1bc9125e09b22c95f330706251508b5"
+      "bytes": 23237,
+      "sha256": "6d556e24056b7712e20e59cc976dbe22082f6ffd861ff027427223b1a314a060"
     },
     {
       "path": "docs/BROKER.md",
@@ -4423,8 +4423,8 @@
     },
     {
       "path": "ssh/demo_agent.py",
-      "bytes": 8342,
-      "sha256": "a4fcb5c98e911d06a65e8c3133249ef142dc0ac420e4ae6964910ee154d0c66d"
+      "bytes": 8374,
+      "sha256": "4eb6629bd8178dd60ae92be7cf19308891e606315ab054a0b7682b2503b25e0e"
     },
     {
       "path": "ssh/Dockerfile",
@@ -4438,8 +4438,8 @@
     },
     {
       "path": "ssh/report-fetch.mjs",
-      "bytes": 2099,
-      "sha256": "b54e61bece2b8dd11dcf05318513762904dca3cf4c2a52e9909dfb6024698a2a"
+      "bytes": 2327,
+      "sha256": "c1d5703225cff5a6d16bfe0e92cf9384aaf5d084d51117a14800c13ef1f35755"
     },
     {
       "path": "ssh/sshd_config",
@@ -4453,8 +4453,8 @@
     },
     {
       "path": "ssh/tests/report-fetch.test.mjs",
-      "bytes": 2086,
-      "sha256": "32c50af5b180c9f059462e8a54f332a3dd604f39970a6cddb032b02e9c96be34"
+      "bytes": 2194,
+      "sha256": "ca5d0ccefdeba3b4f56a0c30fe06e93e9ea14068f2e4f49350d68c6f30e6a05d"
     },
     {
       "path": "ssh/tests/taskboard_bridge.test.ts",
@@ -5326,7 +5326,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "66c33aa24b0142ca18c26edeb77a041d3efa9cb8bbc8aaad9263955868dd2a3c"
+      "sha256": "ee804f6aea3138f4fa57800e06ac98d9cf01d96fcd37a268231b5b4365f8f424"
     }
   ]
 }

@@ -11,7 +11,7 @@ const path = "/oneshot/" + launch + "/v1/chat/completions";
 const endpoint = "http://10.10.10.10:8080" + path;
 let spent = false;
 
-globalThis.fetch = async function reportFetch(resource, init) {
+async function reportFetch(resource, init) {
   const req = new Request(resource, init);
   if (spent || req.url !== endpoint || req.method !== "POST" || req.signal.aborted)
     throw new Error("Request outside the report contract");
@@ -50,4 +50,12 @@ globalThis.fetch = async function reportFetch(resource, init) {
     call.setTimeout(45000, () => call.destroy(new Error("Report timed out")));
     call.end(payload);
   });
-};
+}
+
+// Pi sets a bundled WebAssembly-based fetch at startup. Keep this isolated
+// process on the bounded transport for its entire lifetime.
+Object.defineProperty(globalThis, "fetch", {
+  configurable: false,
+  get: () => reportFetch,
+  set() {},
+});

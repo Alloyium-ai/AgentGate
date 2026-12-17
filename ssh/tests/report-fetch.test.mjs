@@ -7,7 +7,7 @@ import http from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 
 test("the jitless transport sends a single POST with no client headers", async () => {
-  const saved = { fetch: globalThis.fetch, request: http.request, launch: process.env.CI_CHECK_ID };
+  const saved = { request: http.request, launch: process.env.CI_CHECK_ID };
   const launch = "a".repeat(32);
   const path = "/oneshot/" + launch + "/v1/chat/completions";
   const url = "http://10.10.10.10:8080" + path;
@@ -35,6 +35,9 @@ test("the jitless transport sends a single POST with no client headers", async (
     syncBuiltinESMExports();
     process.env.CI_CHECK_ID = launch;
     await import("../report-fetch.mjs");
+    const transport = globalThis.fetch;
+    globalThis.fetch = () => { throw new Error("unexpected transport change"); };
+    assert.equal(globalThis.fetch, transport);
     const init = { method: "POST", body: "{}", headers: { Authorization: "discard-me" } };
     await assert.rejects(fetch(url + "?x=1", init));
     await assert.rejects(fetch(url));
@@ -43,7 +46,6 @@ test("the jitless transport sends a single POST with no client headers", async (
     assert.equal(await (await first).text(), "data: [DONE]\n\n");
     assert.equal(calls, 1);
   } finally {
-    globalThis.fetch = saved.fetch;
     http.request = saved.request;
     syncBuiltinESMExports();
     if (saved.launch === undefined) delete process.env.CI_CHECK_ID;
