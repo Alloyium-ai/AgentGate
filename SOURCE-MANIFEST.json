@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:4e720aa2e7ee4ae2284f59f3fd606eca853aef9d7c001f0ceda454a338723f43",
-  "source_sha256": "4e720aa2e7ee4ae2284f59f3fd606eca853aef9d7c001f0ceda454a338723f43",
+  "source_id": "agentgate-community-sha256:eeb5baec35f05a3e6e84aeffd6b4c177323a4f685db1fde604f77f8d7f74c044",
+  "source_sha256": "eeb5baec35f05a3e6e84aeffd6b4c177323a4f685db1fde604f77f8d7f74c044",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -288,8 +288,8 @@
     },
     {
       "path": "COMPONENT-LICENSES.json",
-      "bytes": 119018,
-      "sha256": "9b990dc3965e7d10d27e8965253dbdbf8f17407527995f539ed97358244eef37"
+      "bytes": 119130,
+      "sha256": "a55928222af089f3a2503b9337903ae9c6116e2049fe0df3375c2f59e64f6c7c"
     },
     {
       "path": "compose.yaml",
@@ -348,8 +348,8 @@
     },
     {
       "path": "docs/ASSISTANT.md",
-      "bytes": 23237,
-      "sha256": "6d556e24056b7712e20e59cc976dbe22082f6ffd861ff027427223b1a314a060"
+      "bytes": 23312,
+      "sha256": "34ba513470d6d5042a302107c8924be92bec42637e2de6ff00bc3ec5fe40e8c9"
     },
     {
       "path": "docs/BROKER.md",
@@ -400,6 +400,11 @@
       "path": "docs/NOTICE.md",
       "bytes": 1331,
       "sha256": "b193c7947107ddea28dc069377807368660acf3fe1b2d74f6a86824e435b72db"
+    },
+    {
+      "path": "docs/ONESHOT-QUEUE.md",
+      "bytes": 5823,
+      "sha256": "99b71158a4c9da57048d4c6d5f59d575c73644dfb0254149f4a2799e2d667bbe"
     },
     {
       "path": "docs/PROVISIONING.md",
@@ -5326,7 +5331,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "ee804f6aea3138f4fa57800e06ac98d9cf01d96fcd37a268231b5b4365f8f424"
+      "sha256": "a16e0f6484d326acdb97b8c01e972d31e48fc60762da84dde2d1053414bb7133"
     }
   ]
 }
