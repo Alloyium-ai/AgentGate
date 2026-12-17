@@ -1,0 +1,240 @@
+{
+  "jobs": [
+    {
+      "attempts": 1,
+      "created_at": "2026-12-17T01:29:09.417956186Z",
+      "deadline": "2026-12-17T01:36:09.378Z",
+      "event_seq": 0,
+      "id": "9598ab65f0a6fda795a4d8c3fac1f309",
+      "key_id": "ed25519:9fbee822f93a344ab4432df5104db53f",
+      "launch_id": "68cbd32ee170dcc34721aff96ab36523",
+      "policy_digest": "af345535a5046735cca5f1ec4d80c7e020bb24d042d5df34321b464365407e4f",
+      "spec_digest": "578aa32f9a80f8a41be936631c7e5ac3fb54e7e576d3c94bda8b68ab74ec6d3e",
+      "state": "delivered",
+      "target_id": "1aebd2236856db1c89c857762a8fc9bf",
+      "type": "launch"
+    }
+  ],
+  "launch": {
+    "approval_required": false,
+    "attestation": {
+      "checked_ms": 1797470949378,
+      "envelope": {
+        "domain": "agentgate.attestation.v1",
+        "key_id": "ed25519:1fee7d3dafd2fd189501d07cd7627d24",
+        "payload": "eyJpbnB1dHMiOnsicWVtdV9zaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwia2VybmVsX3NoYTI1NiI6ImFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpbml0cmRfc2hhMjU2IjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImFyZ3Zfc2hhMjU2IjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJ9LCJjaGFsbGVuZ2UiOnsidGFyZ2V0X2lkIjoiMWFlYmQyMjM2ODU2ZGIxYzg5Yzg1Nzc2MmE4ZmM5YmYiLCJob3N0X2tleV9pZCI6ImVkMjU1MTk6OGY3ZmNhNTQ5NGIyNGFiYTU4MmQyYzA5MzdhNzkzMWYiLCJub25jZSI6IjAyY2YyYzY4N2Y2MTQzNjJlYmNlZmU2ZWQ4MWZhZTRkYjQ3NzE3NWE3ODk1MGU3ODc2YWUwMGFjY2YzM2ExMDMiLCJsYXVuY2hfaWQiOiI2OGNiZDMyZWUxNzBkY2MzNDcyMWFmZjk2YWIzNjUyMyIsImpvYl9pZCI6Ijk1OThhYjY1ZjBhNmZkYTc5NWE0ZDhjM2ZhYzFmMzA5IiwicG9saWN5X2RpZ2VzdCI6ImFmMzQ1NTM1YTUwNDY3MzVjY2E1ZjFlYzRkODBjN2UwMjBiYjI0ZDA0MmQ1ZGYzNDMyMWI0NjQzNjU0MDdlNGYiLCJzcGVjX2RpZ2VzdCI6IjU3OGFhMzJmOWE4MGY4YTQxYmU5MzY2MzFjN2U1YWMzZmI1NGU3ZTU3NmQzYzk0YmRhOGI2OGFiNzRlYzZkM2UifSwibWVhc3VyZWRfbXMiOjE3OTc0NzA5NDkzNzgsImV4cGlyZXNfbXMiOjE3OTc0NzA5NzkzNzgsImluc3RhbmNlIjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImJhc2VsaW5lX3NoYTI1NiI6IjExNDdmNmJlNjg5ZWE2MjM2OWY2MTgzOGYyNTdiYzgzNDZhZGMxZjY4N2IzODI0ZTIyN2UxZDZiYTdjM2JhYTYifQ",
+        "signature": "pDV_71A1U0wKjtFCFqnBHNA8com1gA7xzCAR5Zk-ugiPEgRZRNRJhC6rBcFc-VTMQF_OY3AMAeLX_N_NSRxUDQ"
+      },
+      "report": {
+        "baseline_sha256": "1147f6be689ea62369f61838f257bc8346adc1f687b3824e227e1d6ba7c3baa6",
+        "challenge": {
+          "host_key_id": "ed25519:8f7fca5494b24aba582d2c0937a7931f",
+          "job_id": "9598ab65f0a6fda795a4d8c3fac1f309",
+          "launch_id": "68cbd32ee170dcc34721aff96ab36523",
+          "nonce": "02cf2c687f614362ebcefe6ed81fae4db477175a78950e7876ae00accf33a103",
+          "policy_digest": "af345535a5046735cca5f1ec4d80c7e020bb24d042d5df34321b464365407e4f",
+          "spec_digest": "578aa32f9a80f8a41be936631c7e5ac3fb54e7e576d3c94bda8b68ab74ec6d3e",
+          "target_id": "1aebd2236856db1c89c857762a8fc9bf"
+        },
+        "expires_ms": 1797470979378,
+        "inputs": {
+          "argv_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "initrd_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kernel_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "qemu_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "instance": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "measured_ms": 1797470949378
+      },
+      "status": "verified"
+    },
+    "created_at": "2026-12-17T01:29:09.417347567Z",
+    "expires_at": "2026-12-17T01:31:09.378Z",
+    "id": "68cbd32ee170dcc34721aff96ab36523",
+    "kernel_verified": false,
+    "lifetime_seconds": 120,
+    "mode": "oneshot",
+    "name": "demo-agent",
+    "plan": {
+      "approval": "auto",
+      "approval_reasons": [],
+      "command": [
+        "python3",
+        "-I",
+        "-B",
+        "-u",
+        "/usr/local/share/agentgate/demo_agent.py",
+        "lower"
+      ],
+      "expiry_rule": "the lifetime starts when the launch is queued; the host and the kernel policy end it at expires_at",
+      "image": "demo@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "kernel_verified": false,
+      "lifetime_seconds": 120,
+      "mode": "oneshot",
+      "mounts": [],
+      "notices": [
+        "kernel_verified is false for policy plans. See the launch for host observations and independent attestation.",
+        "the target does not advertise bpf-lsm; the host fails closed if it cannot enforce the policy"
+      ],
+      "permissions": {
+        "anonymous_execute": false,
+        "deny": [
+          "/etc/shadow",
+          "/etc/gshadow",
+          "/proc/sys",
+          "/proc/kcore",
+          "/proc/sysrq-trigger",
+          "/opt/agentgate"
+        ],
+        "devices": [
+          "/dev/null",
+          "/dev/urandom"
+        ],
+        "dns_resolvers": [
+          "1.1.1.1"
+        ],
+        "execute": [
+          "/usr",
+          "/bin",
+          "/lib",
+          "/lib64"
+        ],
+        "ipv6": "deny",
+        "network_default": "deny",
+        "read_only": [
+          "/etc",
+          "/proc"
+        ],
+        "signals": [
+          "SIGINT",
+          "SIGTERM",
+          "SIGKILL"
+        ],
+        "taskboard": "10.10.10.10:8080",
+        "web": [],
+        "writable": [
+          "/var/lib/agentgate/workspace"
+        ]
+      },
+      "policy_digest": "af345535a5046735cca5f1ec4d80c7e020bb24d042d5df34321b464365407e4f",
+      "profile": {
+        "approved_digest": "cf7dba4d3cde1aededf6f8b0e86ffe15a3d9e80a8d8318d251a9e1781ce7d957",
+        "approved_version": 1,
+        "digest": "cf7dba4d3cde1aededf6f8b0e86ffe15a3d9e80a8d8318d251a9e1781ce7d957",
+        "id": "7f5f6378e1b965b3b7326a7a31480c67",
+        "name": "demo-locked",
+        "version": 1,
+        "version_id": "9c8df3396ed6fb35124f860a3c8a99ef"
+      },
+      "secrets": [],
+      "spec_digest": "578aa32f9a80f8a41be936631c7e5ac3fb54e7e576d3c94bda8b68ab74ec6d3e",
+      "target": {
+        "demo_host_key_id": "ed25519:8f7fca5494b24aba582d2c0937a7931f",
+        "id": "1aebd2236856db1c89c857762a8fc9bf",
+        "name": "demo-sandbox",
+        "verifier_baseline": "1147f6be689ea62369f61838f257bc8346adc1f687b3824e227e1d6ba7c3baa6",
+        "verifier_key_id": "ed25519:1fee7d3dafd2fd189501d07cd7627d24"
+      },
+      "workdir": "/var/lib/agentgate/workspace"
+    },
+    "policy": {
+      "default": "deny",
+      "dns": {
+        "port": 53,
+        "protocols": [
+          "udp",
+          "tcp"
+        ],
+        "resolvers": [
+          "1.1.1.1"
+        ]
+      },
+      "duration_seconds": 120,
+      "filesystem": {
+        "deny": [
+          "/etc/shadow",
+          "/etc/gshadow",
+          "/proc/sys",
+          "/proc/kcore",
+          "/proc/sysrq-trigger",
+          "/opt/agentgate"
+        ],
+        "devices": [
+          "/dev/null",
+          "/dev/urandom"
+        ],
+        "execute": [
+          "/usr",
+          "/bin",
+          "/lib",
+          "/lib64"
+        ],
+        "memory": {
+          "anonymous_execute": false
+        },
+        "read_only": [
+          "/etc",
+          "/proc"
+        ],
+        "scratch": [],
+        "workspace": "/var/lib/agentgate/workspace"
+      },
+      "ipv6": "deny",
+      "mode": "oneshot",
+      "process": {
+        "signals": [
+          "SIGINT",
+          "SIGTERM",
+          "SIGKILL"
+        ]
+      },
+      "taskboard": {
+        "address": "10.10.10.10",
+        "port": 8080,
+        "protocol": "tcp",
+        "task_id": 1
+      },
+      "version": "agentgate.poc.v2",
+      "web": {
+        "destination": "public-ipv4",
+        "rules": []
+      }
+    },
+    "policy_digest": "af345535a5046735cca5f1ec4d80c7e020bb24d042d5df34321b464365407e4f",
+    "profile_version_id": "9c8df3396ed6fb35124f860a3c8a99ef",
+    "queued_at": "2026-12-17T01:29:09.417725057Z",
+    "requested_by": "oidc:eve",
+    "revision": 3,
+    "spec": {
+      "access": {
+        "profile": "demo-locked",
+        "version": 1
+      },
+      "agent": {
+        "command": [
+          "python3",
+          "-I",
+          "-B",
+          "-u",
+          "/usr/local/share/agentgate/demo_agent.py",
+          "lower"
+        ],
+        "env": {},
+        "image": "demo@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "workdir": "/var/lib/agentgate/workspace"
+      },
+      "approval": "auto",
+      "lifetime_seconds": 120,
+      "mode": "oneshot",
+      "mounts": [],
+      "name": "demo-agent",
+      "secrets": [],
+      "target": "demo-sandbox",
+      "version": "agentgate.launch.v1"
+    },
+    "spec_digest": "578aa32f9a80f8a41be936631c7e5ac3fb54e7e576d3c94bda8b68ab74ec6d3e",
+    "state": "queued",
+    "target_id": "1aebd2236856db1c89c857762a8fc9bf",
+    "updated_at": "2026-12-17T01:29:09.418027564Z"
+  }
+}

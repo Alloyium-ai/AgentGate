@@ -296,7 +296,7 @@ function plan(spec, actor) {
   };
 }
 const summary = (l) => {
-  const { plan: _p, receipt: _r, spec: _s, policy: _y, ...rest } = l;
+  const { plan: _p, receipt: _r, attestation: _a, spec: _s, policy: _y, ...rest } = l;
   return rest;
 };
 const sse = (list, after) => "event: ready\ndata: {}\n\n" + list.filter((e) => e.seq > after).map((e) => `id: ${e.seq}\nevent: ${e.kind}\ndata: ${JSON.stringify(e)}\n\n`).join("");
@@ -1566,7 +1566,7 @@ try {
       ["GET secrets/{id}/receipt", ok("GET", /^secrets\/[0-9a-f]+\/receipt$/), [await real("secret-receipt.json")]],
       ["POST launch-plans", ok("POST", /^launch-plans$/), [(await real("launch-plan.json")).response, (await real("launch-plan-plain.json")).response]],
       ["POST launches", ok("POST", /^launches$/), [await real("launch-created.json"), await real("launch-created-plain.json")]],
-      ["GET launches/{id}", ok("GET", /^launches\/[0-9a-f]+$/), await Promise.all(["launch-detail.json", "launch-detail-pending.json", "launch-detail-stopped.json"].map(real))],
+      ["GET launches/{id}", ok("GET", /^launches\/[0-9a-f]+$/), await Promise.all(["launch-detail.json", "launch-detail-pending.json", "launch-detail-stopped.json", "launch-attested.json"].map(real))],
       ["GET launches", ok("GET", /^launches$/), [await real("launches-page.json"), await real("launches-all.json")]],
       ["GET identity-links", ok("GET", /^identity-links$/), [await real("identity-links.json")]],
       ["GET launches/summary", ok("GET", /^launches\/summary$/), [await real("launches-summary.json")]],

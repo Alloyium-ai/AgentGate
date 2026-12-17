@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:fa5ac4c2ebe285a81a18df305756e97e2ac0eca82956c783f403767c2eefbb07",
-  "source_sha256": "fa5ac4c2ebe285a81a18df305756e97e2ac0eca82956c783f403767c2eefbb07",
+  "source_id": "agentgate-community-sha256:992872be92855eba5da090529216d382de5662f69e976e9e6312bdb43c80733f",
+  "source_sha256": "992872be92855eba5da090529216d382de5662f69e976e9e6312bdb43c80733f",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -288,8 +288,8 @@
     },
     {
       "path": "COMPONENT-LICENSES.json",
-      "bytes": 118113,
-      "sha256": "6978f662fe3abfcb3cce15311968659c61779869c61a50eb2392c97a463ba1d2"
+      "bytes": 118240,
+      "sha256": "4c38717ed123e4b190e43469e32eddf1e1689d16f35829263bb0d5b9c06b4835"
     },
     {
       "path": "compose.yaml",
@@ -1483,8 +1483,8 @@
     },
     {
       "path": "internal/control/web_fixtures_test.go",
-      "bytes": 18969,
-      "sha256": "c5145b0580197c278cea550794003a73c96c6a82f386ddb0f172ed3d24c15117"
+      "bytes": 19427,
+      "sha256": "574b7f2b91ba9164db76036d1f2bfc0bb4d36053a4a7c79a537577a8514ab82d"
     },
     {
       "path": "internal/controlclient/client.go",
@@ -4522,6 +4522,11 @@
       "sha256": "9c613ede4a4c90a45026d05035fd1fc232cbd0dee4a9c462bc2c8b6f50686d48"
     },
     {
+      "path": "web/qa/fixtures/api/launch-attested.json",
+      "bytes": 8968,
+      "sha256": "e336e3a82a15fff3d94b31213dd9bb8765863aecbcde1fc36e844f580b4d9f88"
+    },
+    {
       "path": "web/qa/fixtures/api/launch-created-plain.json",
       "bytes": 6023,
       "sha256": "48f0faa5ea35d0ca2fca7a6fe7b6a6af0e4d0686105d587f0d69addd1915b065"
@@ -4698,8 +4703,8 @@
     },
     {
       "path": "web/qa/provisioning.mjs",
-      "bytes": 109766,
-      "sha256": "7a5158dfd5520787addfa4e29b35076a189571b025bfd1832b8aa3b743673592"
+      "bytes": 109807,
+      "sha256": "fde306796290122eaff7fff7246130ae0b46b672780ed26830e0d58deb7e2271"
     },
     {
       "path": "web/qa/provisioning.node.mjs",
@@ -5286,7 +5291,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "22b84f3259ea62442b91e6948b5a438e3cfe35b2c4e5d04b2485da368d467ed9"
+      "sha256": "4480e914d9d905af1f208d48359672c4dd091f414f1f47a5fc85354ca96e6951"
     }
   ]
 }

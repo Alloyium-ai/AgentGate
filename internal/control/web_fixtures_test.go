@@ -404,3 +404,15 @@ func acceptPut(f *provFixture, h *fakeHost) {
 	r.Result = &hostproto.JobResult{Status: hostproto.ResultSucceeded, Reason: "stored", SecretReceipt: &hr}
 	must(h.events(put.ID, r))
 }
+
+func TestWebAttestedLaunchIsRealServiceAnswer(t *testing.T) {
+	f, h, editor := liveFixture(t, false)
+	testVerifier(t, f, false)
+	id := livePost(t, f, editor, newID(), liveBody, 200)["launch_id"].(string)
+	if len(h.poll()) != 1 {
+		t.Fatal("missing attested launch")
+	}
+	w := &webFixtures{t: t, f: f, files: map[string]any{}}
+	w.record("launch-attested.json", w.call("GET", "/api/v1/launches/"+id, f.token(f.launcher(), "launcher"), nil, 200))
+	w.finish()
+}
