@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"alloyium.local/kernel-poc/internal/anonrules"
 	"alloyium.local/kernel-poc/internal/fsrules"
 	"alloyium.local/kernel-poc/internal/processrules"
 )
@@ -33,6 +34,9 @@ func TestGatewayLinkCountsMatchTheAttachedPrograms(t *testing.T) {
 	}
 	if got, want := count("NETWORK_LINKS"), len(networkAttachments); got != want {
 		t.Fatalf("gateway.py NETWORK_LINKS=%d but the guard attaches %d", got, want)
+	}
+	if got, want := count("EVENTFD_LINKS"), len(anonrules.Programs()); got != want {
+		t.Fatalf("gateway.py EVENTFD_LINKS=%d but the guard attaches %d additional hooks", got, want)
 	}
 	host := len(fsrules.AccessProfile().LSMPrograms) + len(processrules.Programs())
 	if got := count("HOST_LINKS"); got != host {

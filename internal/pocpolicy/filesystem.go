@@ -48,7 +48,8 @@ type Memory struct {
 
 // Process limits signals to the command's own tree. Tracing is always denied.
 type Process struct {
-	Signals []string `json:"signals"`
+	Signals    []string `json:"signals"`
+	JobEventFD bool     `json:"job_eventfd,omitempty"`
 }
 
 var signalNumbers = map[string]int{
@@ -297,6 +298,9 @@ func (f Filesystem) RuntimeSection(signals *Process) policy.Runtime {
 		}
 		sort.Ints(numbers)
 		runtime.Signals = &numbers
+		if signals.JobEventFD {
+			runtime.IPC.EventFDs = &[]string{"create", "read", "write"}
+		}
 	}
 	return runtime
 }
@@ -322,6 +326,10 @@ func (d Document) FilesystemPlan(domain, generation, deadline uint64, network fs
 	plan, err := fsrules.CompileWithRuntime(files, programs, d.Filesystem.RuntimeSection(d.Process), domain, generation, deadline)
 	if err != nil {
 		return fsrules.Plan{}, err
+	}
+	if d.Process.JobEventFD {
+		// InstallAccess refuses delegation without the coupled anonymous guard.
+		plan = plan.WithAnonymousGuard()
 	}
 	// The gateway hands the command its stdio as pipes it created outside the domain.
 	return plan.WithMutationEnforcement().WithInheritedStdio().WithCgroupNetworkGuardOnly(network)

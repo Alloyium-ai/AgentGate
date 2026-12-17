@@ -37,6 +37,10 @@ func (f *demoFeed) file(d denial, allowed bool) {
 	if f == nil || d.Sequence == 0 {
 		return
 	}
+	if d.Operation == "eventfd_write" {
+		f.record(d.Operation, "job-local", d.Sequence, d.Rule, allowed)
+		return
+	}
 	if d.Operation == "execute" && d.Path == "/usr/local/bin/node" {
 		f.record(d.Operation, d.Path, d.Sequence, d.Rule, allowed)
 		return

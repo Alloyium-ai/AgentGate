@@ -628,6 +628,11 @@ def build_receipt(launch, host, state, reason, result, guard, cleanup_errors, lo
         'kernel_verified': False,
         'evidence_missing': evidence_missing or (None if guard else 'guard_receipt_absent'),
     }
+    # Only the coupled policy loads this object. Use the digest of the exact
+    # bytes the guard loaded, never an unused object found on disk.
+    anonymous = (((guard or {}).get('host') or {}).get('filesystem') or {}).get('anonymous_object_sha256')
+    if anonymous:
+        receipt['objects']['runtime_anonymous.bpf.o'] = anonymous
     if setup_error:
         receipt['setup_error'] = setup_error
     if emitter is not None:

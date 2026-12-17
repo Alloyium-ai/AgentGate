@@ -479,7 +479,7 @@ To make this possible the runner joins the cgroup last. It opens `cgroup.procs` 
 unprivileged shell writes its own PID, closes the descriptor, verifies its cgroup, and only then runs the command. A failed join exits 125
 without running the command. The receipt gains a `host` block: per-operation counts, a SHA-256 over the whole raw event stream, the first
 2000 denials with their paths, and loss counters. Any lost or malformed event marks the receipt incomplete. The gateway also refuses to run
-unless all 23 host links are pinned, and it stops the command if one disappears.
+unless all 23 host links (27 with `process.job_eventfd`) are pinned, and it stops the command if one disappears.
 
 **Verification status.** The [Linux guest](../../docs/QUALIFICATION.md#disposable-guest-results) loaded all
 29 programs and completed a real guarded Docker launch with a writable fixture mount. Selected operations
@@ -511,7 +511,7 @@ still needs a live run. The following limitations apply.
   `socket_getsockopt`, socket `file_permission`, their own cgroup ingress and egress hooks, and descriptor custody on `socket_sendmsg`
   and `socket_recvmsg`. That is a separate change that needs its own kernel verification.
 - There is no syscall filter. The container keeps Docker's default seccomp profile. `setxattr`/`utimes` are not path-checked.
-- Every command loads and attaches the 23 hooks again; expect added start-up latency.
+- Every command loads and attaches the 23 base hooks again, plus four when job-local event counters are enabled; expect added start-up latency.
 - Policy covers a command's tree only from the moment it joins. The trusted helpers before that run unrestricted.
 - If the guard's cleanup bound expires, it still writes its receipt, marked incomplete with `"stop": "cleanup_bound_exceeded"`.
 - An orphaned network or host pin directory (a killed guard) is released by the next command or cleanup once the domain is empty,
@@ -559,6 +559,7 @@ docker cp "$copy:/pilot-network-diagnostic" artifacts/
 docker cp "$copy:/network_policy.bpf.o" artifacts/
 docker cp "$copy:/fs_access.bpf.o" artifacts/
 docker cp "$copy:/process_guard.bpf.o" artifacts/
+docker cp "$copy:/runtime_anonymous.bpf.o" artifacts/
 docker cp "$copy:/licenses" artifacts/
 docker cp "$copy:/build-modules.txt" artifacts/
 docker rm "$copy"

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"alloyium.local/kernel-poc/internal/anonrules"
 	"alloyium.local/kernel-poc/internal/fsrules"
 	"alloyium.local/kernel-poc/internal/kernel"
 	"alloyium.local/kernel-poc/internal/pocpolicy"
@@ -49,6 +50,7 @@ type denial struct {
 type ringEvidence struct {
 	Object           string             `json:"object"`
 	ObjectSHA256     string             `json:"object_sha256"`
+	AnonymousSHA256  string             `json:"anonymous_object_sha256,omitempty"`
 	PlanDigest       string             `json:"plan_digest"`
 	Hooks            []string           `json:"hooks"`
 	Decisions        uint64             `json:"decisions"`
@@ -88,6 +90,10 @@ type fsEvent struct {
 }
 
 func fsOperationName(index uint32) string {
+	// runtime_anonymous.bpf.c uses the same ring and sequence space.
+	if index >= 19 && index <= 23 {
+		return [...]string{"eventfd_create", "eventfd_read", "eventfd_write", "anonymous_access", "anonymous_alloc"}[index-19]
+	}
 	names := fsrules.Operations()
 	if int(index) < len(names) {
 		return names[index]
@@ -164,13 +170,17 @@ type hostGuard struct {
 const drainBound = 500 * time.Millisecond
 
 func loadHostObject(path string, enlarge string) ([32]byte, *ebpf.Collection, error) {
+	return loadHostComponent(path, enlarge, ebpf.CollectionOptions{})
+}
+
+func loadHostComponent(path string, enlarge string, options ebpf.CollectionOptions) ([32]byte, *ebpf.Collection, error) {
 	var digest [32]byte
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return digest, nil, err
 	}
 	digest = sha256.Sum256(raw)
-	spec, err := ebpf.LoadCollectionSpec(path)
+	spec, err := ebpf.LoadCollectionSpecFromReader(bytes.NewReader(raw))
 	if err != nil {
 		return digest, nil, err
 	}
@@ -181,16 +191,50 @@ func loadHostObject(path string, enlarge string) ([32]byte, *ebpf.Collection, er
 		}
 		ring.MaxEntries = hostRingBytes
 	}
-	collection, err := ebpf.NewCollection(spec)
+	collection, err := ebpf.NewCollectionWithOptions(spec, options)
 	if err != nil {
 		return digest, nil, fmt.Errorf("load %s: %w", filepath.Base(path), err)
 	}
 	return digest, collection, nil
 }
 
-// attachHost installs both host-control policies before any LSM hook attaches,
-// so no instant exists where a hook sees a zero policy. The domain is empty:
-// the command joins only after the guard reports ready.
+// Keep partial links for cleanup, including failures during attachment.
+func (h *hostGuard) attach(r *kernel.Runtime, names []string) error {
+	err := r.AttachLSM(names)
+	h.links = append(h.links, r.Links...)
+	return err
+}
+
+// The file policy stays at zero rights until every required anonymous-object
+// hook is attached to the same domain, file cookies, policy and audit ring.
+func (h *hostGuard) coupleEventFD(files *kernel.Runtime, fsObject string) (*kernel.Runtime, string, error) {
+	profile, err := anonrules.Profile(files)
+	if err != nil {
+		return nil, "", err
+	}
+	object := filepath.Join(filepath.Dir(fsObject), "runtime_anonymous.bpf.o")
+	digest, collection, err := loadHostComponent(object, "events", ebpf.CollectionOptions{
+		MapReplacements: profile.MapReplacements, Programs: profile.ProgramOptions,
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	h.collections = append(h.collections, collection)
+	guard := &kernel.Runtime{Collection: collection, Domain: files.Domain, ID: files.ID}
+	if err = profile.Initialize(guard); err != nil {
+		return nil, "", err
+	}
+	if err = h.attach(guard, profile.LSMPrograms); err != nil {
+		return nil, "", err
+	}
+	if err = anonrules.VerifyCoupling(files, guard); err != nil {
+		return nil, "", err
+	}
+	return guard, hex.EncodeToString(digest[:]), nil
+}
+
+// The command can join the empty domain only after all policies and hooks
+// are ready. Ordinary profiles keep the original nondelegating file guard.
 func attachHost(document pocpolicy.Document, cgroup string, inode, deadline uint64, fsObject, processObject string, feed *demoFeed) (_ *hostGuard, err error) {
 	host := &hostGuard{cgroup: cgroup, stopping: make(chan struct{})}
 	defer func() {
@@ -227,8 +271,10 @@ func attachHost(document pocpolicy.Document, cgroup string, inode, deadline uint
 	if err = fsrules.AccessProfile().Initialize(fsRuntime); err != nil {
 		return nil, err
 	}
-	if err = fsrules.InstallAccess(fsRuntime, fsPlan); err != nil {
-		return nil, fmt.Errorf("install filesystem policy: %w", err)
+	if !document.Process.JobEventFD {
+		if err = fsrules.InstallAccess(fsRuntime, fsPlan); err != nil {
+			return nil, fmt.Errorf("install filesystem policy: %w", err)
+		}
 	}
 	processRuntime := &kernel.Runtime{Collection: processCollection, Domain: cgroup, ID: inode}
 	if err = processrules.Profile().Initialize(processRuntime); err != nil {
@@ -246,21 +292,36 @@ func attachHost(document pocpolicy.Document, cgroup string, inode, deadline uint
 	}
 
 	fsHooks, processHooks := fsrules.AccessProfile().LSMPrograms, processrules.Programs()
-	for _, set := range []struct {
-		collection *ebpf.Collection
-		names      []string
-	}{{fsCollection, fsHooks}, {processCollection, processHooks}} {
-		for _, name := range set.names {
-			program := set.collection.Programs[name]
-			if program == nil {
-				return nil, fmt.Errorf("mandatory host BPF program absent: %s", name)
-			}
-			attached, attachErr := link.AttachLSM(link.LSMOptions{Program: program})
-			if attachErr != nil {
-				return nil, fmt.Errorf("attach %s: %w", name, attachErr)
-			}
-			host.links = append(host.links, attached)
+	if err = host.attach(fsRuntime, fsHooks); err != nil {
+		return nil, err
+	}
+	if err = host.attach(processRuntime, processHooks); err != nil {
+		return nil, err
+	}
+	fsRuntime.Reader, err = ringbuf.NewReader(fsCollection.Maps["events"])
+	if err != nil {
+		return nil, err
+	}
+	host.readers = append(host.readers, fsRuntime.Reader)
+	processRuntime.Reader, err = ringbuf.NewReader(processCollection.Maps["proc_events"])
+	if err != nil {
+		return nil, err
+	}
+	host.readers = append(host.readers, processRuntime.Reader)
+	var anonDigest string
+	if document.Process.JobEventFD {
+		guard, digest, coupleErr := host.coupleEventFD(fsRuntime, fsObject)
+		if coupleErr != nil {
+			return nil, fmt.Errorf("attach job event counter guard: %w", coupleErr)
 		}
+		if err = empty(); err != nil {
+			return nil, err
+		}
+		if err = fsrules.InstallAccessCoupled(fsRuntime, fsPlan, guard); err != nil {
+			return nil, fmt.Errorf("install coupled file policy: %w", err)
+		}
+		fsHooks = append(fsHooks, guard.Hooks()...)
+		anonDigest = digest
 	}
 
 	host.fs = newEvidence(fsObject, fsDigest, fsPlan.Digest(), fsHooks, binary.Size(fsEvent{}), func(raw []byte) (string, bool, denial, error) {
@@ -275,6 +336,7 @@ func attachHost(document pocpolicy.Document, cgroup string, inode, deadline uint
 		}
 		return name, e.Allowed == 1, d, nil
 	})
+	host.fs.AnonymousSHA256 = anonDigest
 	host.process = newEvidence(processObject, processDigest, processPlan.Digest(), processHooks, binary.Size(processrules.Event{}), func(raw []byte) (string, bool, denial, error) {
 		var e processrules.Event
 		if err := binary.Read(bytes.NewReader(raw), binary.LittleEndian, &e); err != nil {
@@ -286,20 +348,10 @@ func attachHost(document pocpolicy.Document, cgroup string, inode, deadline uint
 		}
 		return name, e.Allowed == 1, denial{Sequence: e.Sequence, PID: e.PID, Operation: name, Reason: e.Reason, Target: e.TargetPID}, nil
 	})
-	for _, source := range []struct {
-		collection *ebpf.Collection
-		events     string
-		stats      string
-		evidence   *ringTracker
-	}{{fsCollection, "events", "stats", host.fs}, {processCollection, "proc_events", "proc_stats", host.process}} {
-		reader, readerErr := ringbuf.NewReader(source.collection.Maps[source.events])
-		if readerErr != nil {
-			return nil, readerErr
-		}
-		host.readers = append(host.readers, reader)
-		host.counters = append(host.counters, source.collection.Maps[source.stats])
+	host.counters = []*ebpf.Map{fsCollection.Maps["stats"], processCollection.Maps["proc_stats"]}
+	for i, evidence := range []*ringTracker{host.fs, host.process} {
 		host.done.Add(1)
-		go host.drain(reader, source.evidence)
+		go host.drain(host.readers[i], evidence)
 	}
 	return host, nil
 }

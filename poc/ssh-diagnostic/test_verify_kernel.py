@@ -31,7 +31,7 @@ class VerifyKernelTest(unittest.TestCase):
         self.marker = self.base / 'marker'
         self.marker.write_text('kernel-poc-verify\n')
         objects = []
-        for name in ('network_policy.bpf.o', 'fs_access.bpf.o', 'process_guard.bpf.o'):
+        for name in ('network_policy.bpf.o', 'fs_access.bpf.o', 'process_guard.bpf.o', 'runtime_anonymous.bpf.o'):
             (self.root / name).write_bytes(b'\x00')
             objects.append({'object': name, 'ok': True, 'programs': [{'name': 'example', 'ok': True}]})
         self.behaviour = {

@@ -304,3 +304,23 @@ func TestProcessPlanBindsSignalsAndDomain(t *testing.T) {
 		t.Fatal("SIGSEGV entered the allowlist")
 	}
 }
+
+func TestEventCountersRequireCoupledGuard(t *testing.T) {
+	d := fullExample(t)
+	prior := d.Digest()
+	plain, err := d.FilesystemPlan(42, 1, 1_000_000, network(t, 42))
+	if err != nil || plain.CheckAccess(42, 0) != nil || plain.State().Pipes != 7|fsrules.InheritedStdio {
+		t.Fatal("unexpected default", err)
+	}
+	d.Process.JobEventFD = true
+	plan, err := d.FilesystemPlan(42, 1, 1_000_000, network(t, 42))
+	if err != nil || d.Digest() == prior || plan.Digest() == plain.Digest() || plan.State().Pipes != plain.State().Pipes|56|fsrules.AnonymousDelegation {
+		t.Fatal("event counter rights missing or unbound", err)
+	}
+	if plan.CheckAccess(42, 0) == nil || plan.CheckAccessWithAnonymous(42, 0) != nil || fsrules.InstallAccessCoupled(nil, plan, nil) == nil {
+		t.Fatal("anonymous guard must be mandatory for event counter rights")
+	}
+	if _, err := d.ProcessPlan(42, 1, 1_000_000); err != nil {
+		t.Fatal(err)
+	}
+}

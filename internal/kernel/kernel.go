@@ -191,6 +191,24 @@ func validComponentName(name string) bool {
 }
 func (r *Runtime) Hooks() []string { return append([]string{}, r.hooks...) }
 
+// AttachLSM records each hook only after the kernel accepts its link.
+// The caller owns all links, including any attached before an error.
+func (r *Runtime) AttachLSM(programs []string) error {
+	for _, name := range programs {
+		program := r.Collection.Programs[name]
+		if program == nil {
+			return fmt.Errorf("fixture LSM program %s is unavailable", name)
+		}
+		l, attachErr := link.AttachLSM(link.LSMOptions{Program: program})
+		if attachErr != nil {
+			return fmt.Errorf("attach fixture LSM %s: %w", name, attachErr)
+		}
+		r.Links = append(r.Links, l)
+		r.hooks = append(r.hooks, name)
+	}
+	return nil
+}
+
 func newProfile(object, domain string, profile Profile, expectedID uint64, component string) (_ *Runtime, err error) {
 	if err = validateProfile(profile); err != nil {
 		return nil, err
@@ -256,17 +274,8 @@ func newProfile(object, domain string, profile Profile, expectedID uint64, compo
 	if err = profile.Initialize(r); err != nil {
 		return nil, err
 	}
-	for _, name := range profile.LSMPrograms {
-		program := r.Collection.Programs[name]
-		if program == nil {
-			return nil, fmt.Errorf("fixture LSM program %s is unavailable", name)
-		}
-		l, attachErr := link.AttachLSM(link.LSMOptions{Program: program})
-		if attachErr != nil {
-			return nil, fmt.Errorf("attach fixture LSM %s: %w", name, attachErr)
-		}
-		r.Links = append(r.Links, l)
-		r.hooks = append(r.hooks, name)
+	if err = r.AttachLSM(profile.LSMPrograms); err != nil {
+		return nil, err
 	}
 	for _, program := range profile.CgroupPrograms {
 		loaded := r.Collection.Programs[program.Name]

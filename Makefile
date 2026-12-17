@@ -55,3 +55,6 @@ build/fs_access.bpf.o:
 build/process_guard.bpf.o:
 	mkdir -p build
 	clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -c bpf/process_guard.bpf.c -o $@
+build/runtime_anonymous.bpf.o:
+	mkdir -p build
+	clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -c bpf/runtime_anonymous.bpf.c -o $@

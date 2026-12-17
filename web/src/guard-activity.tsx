@@ -17,8 +17,9 @@ import { HostCheck } from "./host-check";
 import { readEvidence } from "./evidence";
 
 const format =
-  /^agentgate\.guard\.v1 (read|write|connect|execute) (allow|deny) (\S+) ([1-9]\d{0,19}) (\d{1,10})$/;
+  /^agentgate\.guard\.v1 (read|write|connect|execute|eventfd_write) (allow|deny) (\S+) ([1-9]\d{0,19}) (\d{1,10})$/;
 const labels: Record<string, string> = {
+  "eventfd_write job-local": "Signal the local event loop",
   "execute /usr/local/bin/node": "Start the Node runtime",
   "write /var/lib/agentgate/workspace/demo-cases.json": "Write test cases",
   "read /var/lib/agentgate/workspace/demo-cases.json": "Read test cases",
@@ -82,7 +83,7 @@ export function GuardActivity({
   const requested = events.some((e) => e.kind === "progress" && e.actor === "service:oneshot");
   const actions = new Set(rows.map((r) => r.op + " " + r.target));
   const expected = Object.keys(labels).filter((key) => {
-    if (key.startsWith("execute ")) return report;
+    if (key.startsWith("execute ") || key.startsWith("eventfd_write ")) return report;
     return ci ? !key.includes("demo-cases") : !key.includes("10.10.10.10");
   });
   const complete =
@@ -168,7 +169,7 @@ export function GuardActivity({
       <HostCheck launch={launch} />
       <div className="guard-title">
         <ShieldCheck size={16} />
-        Host decisions{" "}
+        Selected host decisions{" "}
         <span>
           {rows.length - blocked} allowed · {blocked} blocked
         </span>
@@ -186,7 +187,7 @@ export function GuardActivity({
         {rows.map((row) => {
           const deny = row.effect === "deny";
           const Icon =
-            row.op === "execute"
+            row.op === "execute" || row.op === "eventfd_write"
               ? Terminal
               : row.op === "connect"
                 ? Globe
@@ -230,17 +231,19 @@ export function GuardActivity({
                     {row.expected !== row.effect ? " · Mismatch" : ""}
                   </strong>
                   .{" "}
-                  {row.op === "execute"
-                    ? "The guard observed a request to execute Node. The pinned image supplies the One-Shot runtime."
-                    : row.target === "10.10.10.10:8080"
-                      ? report
-                        ? "This private endpoint handles CI status and the model call. Repeated connections appear once."
-                        : "The guard allows this private TCP endpoint. The relay limits requests to the pinned commit."
-                      : row.op === "connect"
-                        ? "The policy has no HTTPS allowance. The address is reserved for testing."
-                        : row.target.startsWith("/opt/")
-                          ? "The profile denies all access under /opt/agentgate. This fixture contains no secrets."
-                          : "The profile allows reading and writing the workspace."}
+                  {row.op === "eventfd_write"
+                    ? "Node uses a Linux event counter to wake its event loop. The guard checks the creating job and the policy version on every write."
+                    : row.op === "execute"
+                      ? "The guard observed a request to execute Node. The pinned image supplies the One-Shot runtime."
+                      : row.target === "10.10.10.10:8080"
+                        ? report
+                          ? "This private endpoint handles CI status and the model call. Repeated connections appear once."
+                          : "The guard allows this private TCP endpoint. The relay limits requests to the pinned commit."
+                        : row.op === "connect"
+                          ? "The policy has no HTTPS allowance. The address is reserved for testing."
+                          : row.target.startsWith("/opt/")
+                            ? "The profile denies all access under /opt/agentgate. This fixture contains no secrets."
+                            : "The profile allows reading and writing the workspace."}
                 </span>
                 <span>
                   {row.op === "connect" ? "Cgroup network hook" : "BPF LSM file hook"} · Event {row.seq} ·

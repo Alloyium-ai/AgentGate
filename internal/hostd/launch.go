@@ -21,7 +21,7 @@ import (
 
 // Only guard events from the trusted launcher can create these signed
 // progress entries. An identical string in agent stdout stays a log line.
-var demoGuardLine = regexp.MustCompile(`^agentgate\.guard\.v1 ((read|write) (allow|deny) (/var/lib/agentgate/workspace/demo-(cases|results)\.json|/opt/agentgate/denied\.txt)|execute (allow|deny) /usr/local/bin/node|connect (allow|deny) (192\.0\.2\.1:443|10\.10\.10\.10:8080)) [1-9][0-9]{0,19} [0-9]{1,10}$`)
+var demoGuardLine = regexp.MustCompile(`^agentgate\.guard\.v1 ((read|write) (allow|deny) (/var/lib/agentgate/workspace/demo-(cases|results)\.json|/opt/agentgate/denied\.txt)|execute (allow|deny) /usr/local/bin/node|eventfd_write (allow|deny) job-local|connect (allow|deny) (192\.0\.2\.1:443|10\.10\.10\.10:8080)) [1-9][0-9]{0,19} [0-9]{1,10}$`)
 
 // Launch knobs passed to the launch runtime.
 const (

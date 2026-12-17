@@ -97,7 +97,7 @@ if raw:
             entry['ok'] = False
         if stage == 'bpf-load':
             objects = data.get('objects', [])
-            expected = {'network_policy.bpf.o', 'fs_access.bpf.o', 'process_guard.bpf.o'}
+            expected = {'network_policy.bpf.o', 'fs_access.bpf.o', 'process_guard.bpf.o', 'runtime_anonymous.bpf.o'}
             if (not isinstance(objects, list) or len(objects) != len(expected) or
                     {obj.get('object') for obj in objects} != expected or
                     not all(obj.get('ok') is True and obj.get('programs') and
@@ -139,7 +139,7 @@ fi
 # Stage 2: load each program only after a successful kernel preflight.
 if ! passed_so_far; then
   record bpf-load 0 'skipped because preflight failed'
-elif "$GUARD" load-check "$ROOT/network_policy.bpf.o" "$ROOT/fs_access.bpf.o" "$ROOT/process_guard.bpf.o" \
+elif "$GUARD" load-check "$ROOT/network_policy.bpf.o" "$ROOT/fs_access.bpf.o" "$ROOT/process_guard.bpf.o" "$ROOT/runtime_anonymous.bpf.o" \
     >"$WORK/load.json" 2>"$WORK/load.err"; then
   record bpf-load 1 "$(cat "$WORK/load.err")" "$WORK/load.json"
 else

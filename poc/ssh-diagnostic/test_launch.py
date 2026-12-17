@@ -255,6 +255,12 @@ class LaunchRunTest(LaunchTestCase):
         self.assertEqual(oct((directory / 'receipt.json').stat().st_mode & 0o777), '0o600')
         self.assertEqual(host.audits[0]['launch_id'], 'launch-1')
 
+    def test_receipt_identifies_the_loaded_event_counter_guard(self):
+        host = self.host()
+        host.guard_receipt_value['host']['filesystem']['anonymous_object_sha256'] = 'd' * 64
+        receipt, _, _ = self.run_job(job(), host=host)
+        self.assertEqual(receipt['objects']['runtime_anonymous.bpf.o'], 'd' * 64)
+
     def test_a_broker_launch_joins_its_network_after_the_guard_and_gets_only_base_urls(self):
         value = broker_job()
         value['spec']['agent']['command'] = ['sh', '-c', 'printf "%s|" "$ANTHROPIC_BASE_URL"; env']

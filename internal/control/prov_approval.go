@@ -98,6 +98,9 @@ func policyRiskNotes(doc pocpolicy.Document, reviewed *pocpolicy.Document, broke
 		}
 	}
 	if doc.Process != nil {
+		if doc.Process.JobEventFD {
+			out = append(out, "create, read and write event counters confined to this job (eventfd)")
+		}
 		if extra := missing(doc.Process.Signals, defaultSignals); len(extra) > 0 {
 			out = append(out, "signals beyond the defaults: "+strings.Join(extra, ", "))
 		}

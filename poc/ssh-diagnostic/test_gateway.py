@@ -174,6 +174,14 @@ class GatewayCustodyTest(unittest.TestCase):
             for index in range(GATEWAY.HOST_LINKS):
                 (pins / f'link-{index}').write_bytes(b'pinned')
             self.assertTrue(GATEWAY.pins_live(pins, GATEWAY.HOST_LINKS))
+            count = GATEWAY.host_link_count(True)
+            self.assertEqual(count, GATEWAY.HOST_LINKS + 4)
+            self.assertFalse(GATEWAY.pins_live(pins, count))
+            for index in range(GATEWAY.HOST_LINKS, count):
+                (pins / f'link-{index}').write_bytes(b'pinned')
+            self.assertTrue(GATEWAY.pins_live(pins, count))
+            (pins / f'link-{count - 2}').unlink()
+            self.assertFalse(GATEWAY.pins_live(pins, count))
             # A network-sized set never satisfies the host-control requirement.
             (pins / f'link-{GATEWAY.HOST_LINKS - 1}').unlink()
             self.assertTrue(GATEWAY.pins_live(pins))
@@ -190,7 +198,7 @@ class GatewayCustodyTest(unittest.TestCase):
         guard = (pathlib.Path(__file__).with_name('start-guard.sh')).read_text()
         self.assertNotRegex(guard, r'seq 0 \d|for index in 0 1')
         self.assertIn('pins_live(sys.argv[12],NETWORK_LINKS)', guard)
-        self.assertIn('pins_live(host_pins,HOST_LINKS)', guard)
+        self.assertIn('pins_live(host_pins,host_link_count(job_eventfd))', guard)
         operator = (pathlib.Path(__file__).with_name('operator-gateway.py')).read_text()
         self.assertNotIn('range(6)', operator)
         # The orphaned-pin release moved to the shared custody module.

@@ -1106,6 +1106,7 @@ def summarize(ctx, info):
                   '  denied: %s' % (', '.join(fs['deny']) or 'none'),
                   '  executable anonymous memory: %s' % ('on' if fs['memory']['anonymous_execute'] else 'off'),
                   'processes:',
+                  '  job-local event counters: %s' % ('on' if document['process'].get('job_eventfd') else 'off'),
                   '  signals (own process tree only): %s' % (', '.join(document['process']['signals']) or 'none'),
                   '  tracing: always denied']
     view = ctx.mount_view()

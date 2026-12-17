@@ -5012,6 +5012,11 @@
       "path": "docs/ONESHOT-QUEUE.md",
       "kind": "documentation",
       "license": "CC-BY-4.0"
+    },
+    {
+      "path": "internal/control/oneshot-policy.json",
+      "kind": "metadata",
+      "license": "Apache-2.0"
     }
   ]
 }

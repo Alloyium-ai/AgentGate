@@ -91,7 +91,7 @@ class Instance:
             raise RuntimeError('target absence is not verified')
         gateway = self.gateway
         # A killed guard leaves both directories; the host one must not wedge the next command.
-        for path, links in ((self.pins, gateway.NETWORK_LINKS), (self.host_pins, gateway.HOST_LINKS)):
+        for path, links in ((self.pins, gateway.NETWORK_LINKS), (self.host_pins, gateway.HOST_LINKS + gateway.EVENTFD_LINKS)):
             if path.exists() or path.is_symlink():
                 try:
                     gateway.remove_pin_directory(path, links)

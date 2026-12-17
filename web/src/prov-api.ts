@@ -111,7 +111,7 @@ export type PolicyDocument = {
     deny: string[];
     memory: { anonymous_execute: boolean };
   };
-  process?: { signals: string[] };
+  process?: { signals: string[]; job_eventfd?: boolean };
 };
 export type ProfileVersion = {
   id: string;
@@ -163,6 +163,7 @@ export type Permissions = {
   devices: string[] | null;
   signals: string[] | null;
   anonymous_execute: boolean;
+  job_eventfd?: boolean;
 };
 export type PlanMount = { name: string; source: string; mode: string; path: string };
 export type BrokerRule = { methods: string[]; path: string; match?: string };

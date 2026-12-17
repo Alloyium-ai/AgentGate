@@ -98,6 +98,7 @@ type Permissions struct {
 	Devices          []string `json:"devices"`
 	Signals          []string `json:"signals"`
 	AnonymousExecute bool     `json:"anonymous_execute"`
+	JobEventFD       bool     `json:"job_eventfd,omitempty"`
 }
 
 // PlanSecret is one brokered secret in a plan. It names the secret and how
@@ -366,6 +367,7 @@ func summarize(d pocpolicy.Document) Permissions {
 	}
 	if d.Process != nil {
 		p.Signals = append([]string{}, d.Process.Signals...)
+		p.JobEventFD = d.Process.JobEventFD
 	}
 	return p
 }
@@ -427,7 +429,7 @@ func (s *Store) resolveLaunch(tx *sql.Tx, spec hostproto.LaunchSpec, canonical [
 		r.profile, r.version = &p, &v
 		// The demo profile's automatic approval is reserved for the
 		// server-built workload. An ordinary spec still needs review.
-		if demo == nil && p.Name == demoProfileName {
+		if demo == nil && (p.Name == demoProfileName || p.Name == oneShotProfileName) {
 			plan.ApprovalReasons = append(plan.ApprovalReasons, "the demo profile is reserved for the fixed demo job")
 		}
 		plan.Profile = map[string]any{"id": p.ID, "name": p.Name, "version": v.Number, "version_id": v.ID, "digest": v.Digest}

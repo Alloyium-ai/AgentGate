@@ -197,6 +197,15 @@ test("a version one document is shown as unable to launch", () => {
   assert.match(M.sentences(v1).join(" "), /cannot be used for a launch/);
 });
 
+test("job-local counters appear in policy summaries and reviews", (t) => {
+  if (!fullExample) return t.skip("example not present");
+  const report = structuredClone(fullExample);
+  report.process.job_eventfd = true;
+  assert.equal(M.diffDocuments(fullExample, report).length, 1);
+  assert.match(JSON.stringify(M.diffDocuments(fullExample, report)), /job-local event counters/);
+  assert.ok(M.rows(report).some((r) => r.permission === "Job-local event counters" && r.value === "on"));
+});
+
 test("version diffs list added, removed and changed permissions", (t) => {
   if (!fullExample) return t.skip("example not present");
   const next = structuredClone(fullExample);
@@ -525,7 +534,7 @@ test("reloads back off while changes keep coming and recover after a quiet perio
 
 function localReport() {
   const kernel = "6.8.0-142-generic";
-  const objects = ["network_policy", "fs_access", "process_guard"].map((name) => ({
+  const objects = ["network_policy", "fs_access", "process_guard", "runtime_anonymous"].map((name) => ({
     object: name + ".bpf.o", ok: true, programs: [{ name, ok: true }],
   }));
   return {
@@ -545,7 +554,7 @@ test("the local kernel report reader keeps stage details separate from target tr
   const report = M.readKernelReport(JSON.stringify(sample));
   assert.equal(report.complete, true);
   assert.equal("kernel_verified" in report, false);
-  assert.equal(report.stages[1].items.length, 3);
+  assert.equal(report.stages[1].items.length, 4);
   assert.equal(report.denials[0].detail, "/example");
   sample.checks[1].data.objects[1].programs[0] = { name: "fs_open", ok: false, verifier_log: "x".repeat(5000) + "line 17" };
   const inconsistent = M.readKernelReport(JSON.stringify(sample));

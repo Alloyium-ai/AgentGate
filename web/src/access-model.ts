@@ -70,6 +70,11 @@ export const EXPLAIN = {
     plain: "Processes may send these signals within the agent's own process tree. Tracing other processes is always denied.",
     risk: "low" as Risk,
   },
+  eventfd: {
+    title: "Job-local event counters",
+    plain: "The runtime can create, read and write Linux event counters within this job. The guard refuses counters received from elsewhere.",
+    risk: "low" as Risk,
+  },
   anonOn: {
     title: "Executable anonymous memory",
     plain: "ON: programs may generate and run code in memory (a JIT or libffi needs this). This weakens write-xor-execute protection.",
@@ -117,6 +122,7 @@ export function rows(doc: PolicyDocument): Row[] {
   for (const p of fs.deny || []) push("Files", EXPLAIN.deny, p);
   for (const m of mountsOf(doc)) push("Mounts", m.mode === "read-write" ? EXPLAIN.mountRW : EXPLAIN.mountRO, `${m.name} at ${m.path}`);
   push("Processes", EXPLAIN.signals, doc.process?.signals?.length ? doc.process.signals.join(", ") : "none");
+  if (doc.process?.job_eventfd) push("Processes", EXPLAIN.eventfd, "on");
   push("Memory", fs.memory?.anonymous_execute ? EXPLAIN.anonOn : EXPLAIN.anonOff, fs.memory?.anonymous_execute ? "on" : "off");
   return out;
 }
@@ -140,6 +146,7 @@ export function sentences(doc: PolicyDocument): string[] {
   if (fs.deny?.length) out.push(`It is refused everything in ${fs.deny.join(", ")}.`);
   const mounts = mountsOf(doc);
   if (mounts.length) out.push(`Host folders: ${mounts.map((m) => `${m.name} (${m.mode})`).join(", ")}. The launch chooses which host folder is bound.`);
+  if (doc.process?.job_eventfd) out.push(EXPLAIN.eventfd.plain);
   out.push(fs.memory?.anonymous_execute ? "It may generate and run code in memory (write-xor-execute is weakened)." : "It cannot generate and run code in memory.");
   out.push("Everything else is denied.");
   return out;
@@ -179,6 +186,7 @@ export function diffDocuments(a: PolicyDocument | undefined, b: PolicyDocument):
   listDiff(out, "Files", "deny", fa?.deny, fb?.deny);
   listDiff(out, "Mounts", "host folder", mountsOf(a).map((m) => `${m.name} (${m.mode})`), mountsOf(b).map((m) => `${m.name} (${m.mode})`));
   listDiff(out, "Processes", "signals", a?.process?.signals, b.process?.signals);
+  scalarDiff(out, "Processes", "job-local event counters", a?.process ? (a.process.job_eventfd ? "on" : "off") : undefined, b.process ? (b.process.job_eventfd ? "on" : "off") : undefined);
   scalarDiff(out, "Memory", "executable anonymous memory", fa ? (fa.memory?.anonymous_execute ? "on" : "off") : undefined, fb ? (fb.memory?.anonymous_execute ? "on" : "off") : undefined);
   return out;
 }

@@ -116,7 +116,7 @@ def run_report(data):
                                      input=['text'], contextWindow=32768, maxTokens=128)])
         write(home + '/models.json', {'providers': {'agentgate': provider}})
         write(home + '/settings.json', {'quietStartup': True})
-        env = dict(HOME=home, TMPDIR=home, PI_CODING_AGENT_DIR=home, CI_CHECK_ID=launch,
+        env = dict(UV_USE_IO_URING='0', HOME=home, TMPDIR=home, PI_CODING_AGENT_DIR=home, CI_CHECK_ID=launch,
                    PATH='/usr/local/bin:/usr/bin:/bin', PI_OFFLINE='1', LANG='C.UTF-8', TERM='dumb', NO_COLOR='1')
         argv = ['/usr/local/bin/node', '--jitless', '--import', '/usr/local/share/agentgate/report-fetch.mjs',
                 '/usr/local/lib/oneshot/pi/dist/bundle/cli.js', '-p', '--mode', 'json', '--no-tools',

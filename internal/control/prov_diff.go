@@ -186,6 +186,16 @@ func PolicyChanges(a *pocpolicy.Document, b pocpolicy.Document) []PolicyChange {
 		return d.Process.Signals
 	}
 	list("Processes", "signals", signals(a), signals(bp))
+	eventFD := func(d *pocpolicy.Document) *string {
+		if d == nil || d.Process == nil {
+			return nil
+		}
+		if d.Process.JobEventFD {
+			return str("on")
+		}
+		return str("off")
+	}
+	scalar("Processes", "job-local event counters", eventFD(a), eventFD(bp))
 	memory := func(f *pocpolicy.Filesystem) *string {
 		if f == nil {
 			return nil

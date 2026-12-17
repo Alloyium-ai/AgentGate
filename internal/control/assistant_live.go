@@ -23,6 +23,10 @@ import (
 //go:embed demo-policy.json
 var demoPolicy []byte
 
+//go:embed oneshot-policy.json
+var oneShotPolicy []byte
+
+const oneShotProfileName = "oneshot-locked"
 const demoProfileName = "demo-locked"
 const demoTargetName = "demo-sandbox"
 
@@ -83,10 +87,10 @@ func (d *liveDemoConfig) canRun(op Operation) bool {
 }
 
 func (d *liveDemoConfig) spec(strategy string) []byte {
-	name, image := "demo-agent", d.Image
+	name, image, profile := "demo-agent", d.Image, demoProfileName
 	command := []string{"python3", "-I", "-B", "-u", "/usr/local/share/agentgate/demo_agent.py", strategy}
 	if strategy == "oneshot" && d.OneShotImage != "" && d.CICommit != "" {
-		name, image = "oneshot-report", d.OneShotImage
+		name, image, profile = "oneshot-report", d.OneShotImage, oneShotProfileName
 		command = append(command, d.CICommit)
 	} else if strategy == "ci" && d.CICommit != "" {
 		name = "ci-check"
@@ -97,7 +101,7 @@ func (d *liveDemoConfig) spec(strategy string) []byte {
 	raw, _ := json.Marshal(hostproto.LaunchSpec{
 		Version: hostproto.LaunchSpecVersion, Name: name, Target: demoTargetName, Mode: "oneshot", LifetimeSeconds: 120,
 		Agent:  hostproto.LaunchAgent{Image: image, Command: command, Env: map[string]string{}, Workdir: access.WritableMount},
-		Access: hostproto.LaunchAccess{Profile: demoProfileName, Version: 1}, Mounts: []hostproto.SpecMount{}, Secrets: []hostproto.SpecSecret{}, Approval: "auto",
+		Access: hostproto.LaunchAccess{Profile: profile, Version: 1}, Mounts: []hostproto.SpecMount{}, Secrets: []hostproto.SpecSecret{}, Approval: "auto",
 	})
 	return raw
 }
@@ -115,7 +119,11 @@ func (d *liveDemoRun) check(tx *sql.Tx, r resolved) error {
 	if target.ID != d.config.TargetID || target.HostKeyID != d.config.HostKeyID || !target.Online {
 		return fail(409, "demo_host", "The pinned demo host must be online with its approved key. Check Targets.")
 	}
-	expected, e := pocpolicy.Parse(demoPolicy)
+	rules := demoPolicy
+	if d.strategy == "oneshot" {
+		rules = oneShotPolicy
+	}
+	expected, e := pocpolicy.Parse(rules)
 	if e != nil || r.version == nil || r.version.Digest != expected.Digest() {
 		return fail(409, "demo_profile", "The saved demo profile differs from the reviewed rules. No launch was created.")
 	}

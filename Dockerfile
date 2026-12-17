@@ -42,7 +42,7 @@ ENV TMPDIR=/var/cache/agentgate-build
 RUN mkdir -p "$TMPDIR" && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clang libbpf-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY bpf bpf
-RUN set -e; for name in enforce network_policy fs_access process_guard; do \
+RUN set -e; for name in enforce network_policy fs_access process_guard runtime_anonymous; do \
     clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -c bpf/$name.bpf.c -o /$name.bpf.o; \
     done
 

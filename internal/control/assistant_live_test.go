@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"alloyium.local/kernel-poc/internal/pocpolicy"
 )
 
 func liveFixture(t *testing.T, required bool) (*provFixture, *fakeHost, Operation) {
@@ -18,6 +20,7 @@ func liveFixture(t *testing.T, required bool) (*provFixture, *fakeHost, Operatio
 	must(f.s.RenameTarget(f.admin(), target.ID, TargetInput{Name: demoTargetName, Reason: "Name the isolated demo host"}))
 	h.poll()
 	must(f.s.CreateProfile(f.admin(), ProfileInput{Name: demoProfileName, Document: demoPolicy, RequireApproval: &required, Reason: "Review the dedicated demo workload"}))
+	must(f.s.CreateProfile(f.admin(), ProfileInput{Name: oneShotProfileName, Document: oneShotPolicy, RequireApproval: &required, Reason: "Review the isolated One-Shot report"}))
 	editor := f.editor()
 	binding := liveDemoConfig{TargetID: target.ID, HostKeyID: target.HostKeyID, Image: "demo@sha256:" + strings.Repeat("b", 64), Subject: editor.Actor.Subject}
 	path := t.TempDir() + "/live.json"
@@ -30,6 +33,26 @@ func liveFixture(t *testing.T, required bool) (*provFixture, *fakeHost, Operatio
 }
 
 const liveBody = `{"message":"launch a demo agent"}`
+
+func TestLockedReportOnlyAddsLocalCounters(t *testing.T) {
+	demo := must(pocpolicy.Parse(demoPolicy))
+	report := must(pocpolicy.Parse(oneShotPolicy))
+	if demo.Process.JobEventFD || !report.Process.JobEventFD || report.Digest() == demo.Digest() {
+		t.Fatal("distinct locked profiles required")
+	}
+	demo.Process.JobEventFD = true
+	if report.Digest() != demo.Digest() {
+		t.Fatal("One-Shot changed other permissions")
+	}
+	f, h, _ := liveFixture(t, false)
+	cfg := f.srv.Assistant.live
+	cfg.CICommit = strings.Repeat("a", 64)
+	cfg.OneShotImage = "report@sha256:" + strings.Repeat("c", 64)
+	ordinary := must(f.s.CreateLaunch(f.launcher(), cfg.spec("oneshot"))).(map[string]any)
+	if ordinary["launch"].(Launch).State != "approval_pending" || len(h.poll()) != 0 {
+		t.Fatal("generic launch reused shortcut approval")
+	}
+}
 
 func TestOneShotReportBinding(t *testing.T) {
 	f, h, editor := liveFixture(t, false)
@@ -86,7 +109,7 @@ func TestOneShotReportBinding(t *testing.T) {
 	}
 	l := must(f.s.LaunchDetail(jobs[0].LaunchID))
 	spec, _, _, e := ValidateLaunchSpec(l.Spec)
-	if e != nil || l.Name != "oneshot-report" || spec.Agent.Image != reportImage || l.Attestation == nil || l.Attestation.Status != "verified" ||
+	if e != nil || l.Name != "oneshot-report" || spec.Access.Profile != oneShotProfileName || spec.Access.Version != 1 || spec.Agent.Image != reportImage || l.Attestation == nil || l.Attestation.Status != "verified" ||
 		len(spec.Mounts)+len(spec.Secrets)+len(spec.Agent.Env) != 0 || spec.LifetimeSeconds != 120 || spec.Mode != "oneshot" ||
 		strings.Join(spec.Agent.Command, " ") != "python3 -I -B -u /usr/local/share/agentgate/demo_agent.py oneshot "+cfg.CICommit {
 		t.Fatal("wrong report binding", e)

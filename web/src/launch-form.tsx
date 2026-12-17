@@ -152,6 +152,12 @@ export function PlanView({ plan, policy }: { plan: LaunchPlan; policy?: PolicyDo
               <th scope="row">Signals</th>
               <td>{list(perm.signals)}</td>
             </tr>
+            {perm.job_eventfd && (
+              <tr>
+                <th scope="row">Job-local event counters</th>
+                <td>Allow create, read and write within this job</td>
+              </tr>
+            )}
             <tr>
               <th scope="row">Executable anonymous memory</th>
               <td>{perm.anonymous_execute ? "on (weakens write-xor-execute)" : "off"}</td>

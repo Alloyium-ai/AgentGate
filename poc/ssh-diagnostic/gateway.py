@@ -19,6 +19,7 @@ MAX_PENDING_OUTPUT = 1 << 20
 # operator gateway use these values; a Go test binds them to the attached lists.
 NETWORK_LINKS = 6
 HOST_LINKS = 23
+EVENTFD_LINKS = 4
 # Fixed target mounts and the directory that may hold approved host folders.
 WORKSPACE_PATH = '/var/lib/agentgate/workspace'
 STREAMS_PATH = '/run/agentgate/streams'
@@ -119,6 +120,10 @@ def alive(pid, ticks):
         return state not in ('Z', 'X') and actual_ticks == ticks
     except (FileNotFoundError, ProcessLookupError, ValueError):
         return False
+
+
+def host_link_count(job_eventfd):
+    return HOST_LINKS + (EVENTFD_LINKS if job_eventfd else 0)
 
 
 def pins_live(path, count=NETWORK_LINKS):
@@ -510,7 +515,7 @@ BINDING_KEYS = {'container', 'container_id', 'image_id', 'network', 'domain',
                 'runner_path', 'runner_sha256', 'guard_pid', 'guard_start_ticks',
                 'guard_ready', 'guard_pins', 'deadline_ns', 'audit_path',
                 'source_revision', 'policy_digest', 'host_controls', 'host_pins', 'host_mounts',
-                'taskboard_bridge'}
+                'taskboard_bridge', 'job_eventfd'}
 
 
 def load_binding(path):
@@ -524,6 +529,8 @@ def load_binding(path):
        not config['runner_path'].startswith('/var/lib/agentgate-poc-') or \
        not config['guard_pins'].startswith('/sys/fs/bpf/ag-mvp-net-') or \
        not isinstance(config['host_controls'], bool) or \
+       not isinstance(config['job_eventfd'], bool) or \
+       (config['job_eventfd'] and not config['host_controls']) or \
        not isinstance(config['taskboard_bridge'], bool) or \
        config['host_controls'] != bool(config['host_pins']) or \
        (config['host_controls'] and not config['host_pins'].startswith('/sys/fs/bpf/ag-mvp-host-')) or \
@@ -534,7 +541,7 @@ def load_binding(path):
 
     def guard_ok():
         return alive(guard_pid, guard_ticks) and pins_live(config['guard_pins'], NETWORK_LINKS) and \
-            (not host_controls or pins_live(config['host_pins'], HOST_LINKS))
+            (not host_controls or pins_live(config['host_pins'], host_link_count(config['job_eventfd'])))
     if hashlib.sha256(read_root_file(config['runner_path'])).hexdigest() != config['runner_sha256']:
         raise ValueError('diagnostic runner changed')
     guard_pid = int(config['guard_pid'])

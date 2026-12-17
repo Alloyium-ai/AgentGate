@@ -77,7 +77,7 @@ def main():
     root.mkdir(mode=0o700)
     install_runtime(source, root)
     # The host-control objects always install; the active policy decides each command.
-    for name in ('pilot-network-diagnostic', 'network_policy.bpf.o', 'fs_access.bpf.o', 'process_guard.bpf.o'):
+    for name in ('pilot-network-diagnostic', 'network_policy.bpf.o', 'fs_access.bpf.o', 'process_guard.bpf.o', 'runtime_anonymous.bpf.o'):
         shutil.copyfile(artifacts / name, root / name)
         (root / name).chmod(0o500 if name == 'pilot-network-diagnostic' else 0o400)
     for name, content in [('settings.json', json.dumps(data).encode()), ('policy.json', policy_bytes),

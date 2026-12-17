@@ -156,8 +156,8 @@ export function readKernelReport(raw: string) {
     let incomplete = false;
     if (key === "preflight") incomplete = !str(data?.kernel) || report?.kernel !== data?.kernel;
     if (key === "bpf-load") {
-      const expected = new Set(["network_policy.bpf.o", "fs_access.bpf.o", "process_guard.bpf.o"]);
-      for (const file of list(data?.objects, 3)) {
+      const expected = new Set(["network_policy.bpf.o", "fs_access.bpf.o", "process_guard.bpf.o", "runtime_anonymous.bpf.o"]);
+      for (const file of list(data?.objects, 4)) {
         const object = shorten(file.object, 80);
         if (!expected.delete(object)) throw invalid();
         const programs = list(file.programs, 64);

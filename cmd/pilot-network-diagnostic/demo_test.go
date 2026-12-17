@@ -46,3 +46,18 @@ func TestReportRuntimeDecision(t *testing.T) {
 		t.Fatal(b.String())
 	}
 }
+
+func TestReportCounterDecision(t *testing.T) {
+	var b bytes.Buffer
+	f := newDemoFeed(&b)
+	for i := uint32(19); i <= 23; i++ {
+		d := denial{Sequence: uint64(i), Operation: fsOperationName(i), Path: "irrelevant"}
+		f.file(d, true)
+		f.file(d, true)
+		f.file(d, false)
+	}
+	f.close()
+	if b.String() != "agentgate.guard.v1 eventfd_write allow job-local 21 0\nagentgate.guard.v1 eventfd_write deny job-local 21 0\n" {
+		t.Fatal(b.String())
+	}
+}

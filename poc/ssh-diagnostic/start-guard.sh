@@ -33,8 +33,10 @@ start_ns=int(sys.argv[8]); policy_path=pathlib.Path(sys.argv[9])
 host_controls=sys.argv[10]=='1'; host_pins=sys.argv[11] if host_controls else ''
 sys.path.insert(0,str(root))
 # gateway.py holds the only link counts and the same check the gateway repeats.
-from gateway import HOST_LINKS,NETWORK_LINKS,command_deadline,pins_live,valid_host_mounts,wait_for_guard
+from gateway import host_link_count,NETWORK_LINKS,command_deadline,pins_live,valid_host_mounts,wait_for_guard
 document=json.loads(policy_path.read_text())
+job_eventfd=(document.get('process') or {}).get('job_eventfd',False)
+assert isinstance(job_eventfd,bool) and (host_controls or not job_eventfd),'invalid job event counter policy'
 mode=document.get('mode'); duration=document['duration_seconds']
 assert mode is None or host_controls,'a launch requires host controls'
 try:
@@ -43,7 +45,7 @@ except (OSError,RuntimeError,ValueError) as error:
     subprocess.run(['tail','-n','20',str(root/'guard.log')],stdout=sys.stderr,check=False)
     sys.exit(str(error))
 assert pins_live(sys.argv[12],NETWORK_LINKS),'network guard pins incomplete'
-assert not host_controls or pins_live(host_pins,HOST_LINKS),'host control pins incomplete'
+assert not host_controls or pins_live(host_pins,host_link_count(job_eventfd)),'host control pins incomplete'
 target_record=json.loads((root/'target.json').read_text())
 host_mounts=target_record.get('host_mounts',[])
 # The bridge fields are all present or all absent (restart-target.sh).
@@ -62,7 +64,7 @@ config={'container':name,'container_id':target['Id'],'image_id':target['Image'],
         'audit_path':str(root/'audit.jsonl'),
         'source_revision':source,'policy_digest':policy,
         'host_controls':host_controls,'host_pins':host_pins,'host_mounts':host_mounts,
-        'taskboard_bridge':taskboard_bridge}
+        'taskboard_bridge':taskboard_bridge,'job_eventfd':job_eventfd}
 path=root/'config.json'
 fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
 with os.fdopen(fd,'w') as file:

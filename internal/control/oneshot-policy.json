@@ -1,0 +1,63 @@
+{
+  "version": "agentgate.poc.v2",
+  "default": "deny",
+  "ipv6": "deny",
+  "dns": {
+    "resolvers": [
+      "1.1.1.1"
+    ],
+    "protocols": [
+      "udp",
+      "tcp"
+    ],
+    "port": 53
+  },
+  "web": {
+    "destination": "public-ipv4",
+    "rules": []
+  },
+  "taskboard": {
+    "address": "10.10.10.10",
+    "protocol": "tcp",
+    "port": 8080,
+    "task_id": 1
+  },
+  "duration_seconds": 25,
+  "filesystem": {
+    "workspace": "/var/lib/agentgate/workspace",
+    "scratch": [],
+    "read_only": [
+      "/etc",
+      "/proc"
+    ],
+    "execute": [
+      "/usr",
+      "/bin",
+      "/lib",
+      "/lib64"
+    ],
+    "devices": [
+      "/dev/null",
+      "/dev/urandom"
+    ],
+    "deny": [
+      "/etc/shadow",
+      "/etc/gshadow",
+      "/proc/sys",
+      "/proc/kcore",
+      "/proc/sysrq-trigger",
+      "/opt/agentgate"
+    ],
+    "memory": {
+      "anonymous_execute": false
+    }
+  },
+  "process": {
+    "signals": [
+      "SIGINT",
+      "SIGTERM",
+      "SIGKILL"
+    ],
+    "job_eventfd": true
+  }
+}

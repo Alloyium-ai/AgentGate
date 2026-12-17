@@ -28,11 +28,11 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY bpf bpf
-RUN for object in network_policy fs_access process_guard; do \
+RUN for object in network_policy fs_access process_guard runtime_anonymous; do \
       clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -c "bpf/$object.bpf.c" -o "/$object.bpf.o" || exit 1; done
 FROM scratch AS artifacts
 COPY --from=guard /out/ /
-COPY --from=bpf /network_policy.bpf.o /fs_access.bpf.o /process_guard.bpf.o /
+COPY --from=bpf /network_policy.bpf.o /fs_access.bpf.o /process_guard.bpf.o /runtime_anonymous.bpf.o /
 COPY LICENSE LICENSE-DOCS /licenses/
 COPY licenses/ /licenses/
 ARG SOURCE_REVISION
