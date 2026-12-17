@@ -26,6 +26,7 @@ What this agent may do
   denied            /etc/shadow
   devices           /dev/null, /dev/urandom
   signals           SIGTERM (own process tree only)
+  event counters    no
   anonymous exec    no
   mount repo        /srv/repos/app -> /var/lib/agentgate/mounts/repo (read-only, live)
   broker            172.30.7.2:8443 on network 172.30.7.0/29 (agent at 172.30.7.3); the one private endpoint the agent may reach

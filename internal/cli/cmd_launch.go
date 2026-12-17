@@ -625,6 +625,7 @@ func (e *env) printPlan(p LaunchPlan, name, launchID string, dryRun bool) {
 		{"denied", joinOr(perm.Deny, "none")},
 		{"devices", joinOr(perm.Devices, "none")},
 		{"signals", joinOr(perm.Signals, "none") + " (own process tree only)"},
+		{"event counters", map[bool]string{true: "create, read, write (this job only)", false: "no"}[perm.JobEventFD]},
 		{"anonymous exec", map[bool]string{true: "allowed (JIT memory)", false: "no"}[perm.AnonymousExecute]},
 	}
 	for _, m := range p.Mounts {

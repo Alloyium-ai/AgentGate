@@ -171,6 +171,7 @@ type Permissions struct {
 	Devices          []string `json:"devices"`
 	Signals          []string `json:"signals"`
 	AnonymousExecute bool     `json:"anonymous_execute"`
+	JobEventFD       bool     `json:"job_eventfd,omitempty"`
 }
 
 // BrokerRule allows methods on one path of a secret's upstreams.

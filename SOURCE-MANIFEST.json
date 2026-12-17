@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:89e27612ca3ef66c812fc84d7b461c7d239eb513fb8f64bd7a11c0b2f5013bf5",
-  "source_sha256": "89e27612ca3ef66c812fc84d7b461c7d239eb513fb8f64bd7a11c0b2f5013bf5",
+  "source_id": "agentgate-community-sha256:5d56a1fc6dcce3691e1bfa4a8841c80a50c0445b94dcb4442f928093e06b1360",
+  "source_sha256": "5d56a1fc6dcce3691e1bfa4a8841c80a50c0445b94dcb4442f928093e06b1360",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -703,8 +703,8 @@
     },
     {
       "path": "internal/cli/api.go",
-      "bytes": 19911,
-      "sha256": "199161d3c70cd775a1e07f626f588199730f6a68697ecd61ec3e9d4521f57ac3"
+      "bytes": 19969,
+      "sha256": "2485b929e765dddce28e4503790cb199131c7a60835856fa84008d354f91e615"
     },
     {
       "path": "internal/cli/apitypes_test.go",
@@ -753,8 +753,8 @@
     },
     {
       "path": "internal/cli/cmd_launch.go",
-      "bytes": 42840,
-      "sha256": "8621702afa0a89dfae27b52e0d8cb9fb3e44a3f133c651b87a9b4f949202251c"
+      "bytes": 42954,
+      "sha256": "0bd61ba77fd6d19aa7e085d2ae52d848e1f7dc2a76967e82a7a316cfec78f9f7"
     },
     {
       "path": "internal/cli/cmd_misc.go",
@@ -898,8 +898,8 @@
     },
     {
       "path": "internal/cli/testdata/launch-dry-run.golden",
-      "bytes": 2330,
-      "sha256": "eeb3b15b308a16d8aa399f387cbf10a5185be1d1ab7bb9f59feb09cf8543fb06"
+      "bytes": 2353,
+      "sha256": "3f0052157e16ff1897956c665ab94bda20c06ce4ef9d818cbd3c6ebe44cd56b1"
     },
     {
       "path": "internal/cli/testdata/launch-wait.golden",
@@ -918,8 +918,8 @@
     },
     {
       "path": "internal/cli/testdata/show.golden",
-      "bytes": 2763,
-      "sha256": "48858af5d808ea9aed6577b8a4a94630e894bcbe3dfb36bb552a373b65f2d072"
+      "bytes": 2786,
+      "sha256": "9276f7fd5d006aece05fcaf5c8fb723b9c3f6a00bd141cdbcaba36c0b99216a1"
     },
     {
       "path": "internal/cli/testdata/target-ls.golden",
@@ -5336,7 +5336,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "8070351d3bda42d0f7b7c2104b50f4675255186ae59f25b639c56b6bf4f25474"
+      "sha256": "6cf19dcc9766f425dde2c8f5fb719972c6bd8928fe596e4052e01be67e44f983"
     }
   ]
 }
