@@ -41,6 +41,7 @@ type Target struct {
 	Updated          string          `json:"updated_at"`
 	Revision         int             `json:"revision"`
 	KernelVerified   bool            `json:"kernel_verified"`
+	Attestation      *Attestation    `json:"attestation,omitempty"`
 	RetiringSince    string          `json:"retiring_since,omitempty"`
 	// MountRoots are the host folders launches on the target may mount;
 	// none refuses every mount.
@@ -256,6 +257,7 @@ type Launch struct {
 	TerminalReason   string          `json:"terminal_reason,omitempty"`
 	EvidenceMissing  string          `json:"evidence_missing,omitempty"`
 	KernelVerified   bool            `json:"kernel_verified"`
+	Attestation      *Attestation    `json:"attestation,omitempty"`
 	Created          string          `json:"created_at"`
 	Updated          string          `json:"updated_at"`
 	QueuedAt         string          `json:"queued_at,omitempty"`
@@ -481,4 +483,12 @@ func terminalState(s string) bool {
 		return true
 	}
 	return false
+}
+
+// Attestation records the independent verifier's check, separate from host receipts.
+type Attestation struct {
+	Status    string                `json:"status"`
+	CheckedMS int64                 `json:"checked_ms,omitempty"`
+	Envelope  *hostproto.Envelope   `json:"envelope,omitempty"`
+	Report    *hostproto.HostReport `json:"report,omitempty"`
 }

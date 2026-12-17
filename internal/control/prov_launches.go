@@ -169,6 +169,7 @@ type Launch struct {
 	TerminalReason   string          `json:"terminal_reason,omitempty"`
 	EvidenceMissing  string          `json:"evidence_missing,omitempty"`
 	KernelVerified   bool            `json:"kernel_verified"`
+	Attestation      *Attestation    `json:"attestation,omitempty"`
 	Created          string          `json:"created_at"`
 	Updated          string          `json:"updated_at"`
 	QueuedAt         string          `json:"queued_at,omitempty"`
@@ -397,6 +398,10 @@ func (s *Store) resolveLaunch(tx *sql.Tx, spec hostproto.LaunchSpec, canonical [
 	plan := LaunchPlan{SpecDigest: specDigest, Target: map[string]string{"id": target.ID, "name": target.Name}, Mode: spec.Mode, LifetimeSeconds: spec.LifetimeSeconds,
 		ExpiryRule: "the lifetime starts when the launch is queued; the host and the kernel policy end it at expires_at",
 		Image:      spec.Agent.Image, Command: spec.Agent.Command, Workdir: spec.Agent.Workdir, ApprovalReasons: []string{}, Mounts: []hostproto.LaunchMount{}, Secrets: []PlanSecret{}, Notices: []string{}}
+	if p := s.verifier; p != nil && p.TargetID == target.ID {
+		plan.Target["verifier_key_id"] = hostproto.KeyID(p.key)
+		plan.Target["verifier_baseline"] = p.Baseline
+	}
 	var doc pocpolicy.Document
 	if len(spec.Access.Inline) > 0 {
 		if doc, err = pocpolicy.Parse(spec.Access.Inline); err != nil {
@@ -566,7 +571,7 @@ func (s *Store) resolveLaunch(tx *sql.Tx, spec hostproto.LaunchSpec, canonical [
 	if len(plan.ApprovalReasons) > 0 {
 		plan.Approval = "required"
 	}
-	plan.Notices = append(plan.Notices, "kernel_verified is false: this enforcement has not been verified on a BPF LSM kernel")
+	plan.Notices = append(plan.Notices, "kernel_verified is false for policy plans. See the launch for host observations and independent attestation.")
 	if !contains(target.Capabilities, hostproto.CapabilityBPFLSM) {
 		plan.Notices = append(plan.Notices, "the target does not advertise bpf-lsm; the host fails closed if it cannot enforce the policy")
 	}
@@ -615,6 +620,9 @@ func (s *Store) createLaunch(op Operation, raw []byte, demo *liveDemoRun) (any, 
 			scope = "policy:write"
 		}
 		op.Reason = "Launch the fixed demo agent"
+		if demo.strategy == "ci" {
+			op.Reason = "Read the pinned commit's CI status with the guarded agent"
+		}
 		raw = demo.config.spec(demo.strategy)
 	}
 	spec, canonical, specDigest, verr := ValidateLaunchSpec(raw)
@@ -1154,7 +1162,8 @@ func (s *Store) LaunchDetail(id string) (Launch, error) {
 		return Launch{}, err
 	}
 	l.Spec, l.Policy = json.RawMessage(canonical), json.RawMessage(l.policy)
-	return l.Launch, nil
+	l.Attestation, err = s.dispatchEvidence(l.Launch)
+	return l.Launch, err
 }
 
 // LaunchEvent is one ordered launch event.

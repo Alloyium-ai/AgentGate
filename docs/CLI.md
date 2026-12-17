@@ -7,7 +7,7 @@ command calls the same `/api/v1` endpoints as the UI, the service decides everyt
 of its own. Anything the CLI does, the UI can do, and the reverse.
 
 [Disposable guest tests](QUALIFICATION.md#disposable-guest-results) cover selected BPF LSM decisions.
-Every plan and launch the CLI prints says `kernel_verified: false`. Protocol v1 carries no trusted kernel report.
+Target and launch detail can also show [independent VM boot checks](HOST-ATTESTATION.md). The host receipt keeps `kernel_verified: false` because this check covers boot inputs only.
 
 Build it with the rest of the release set and install it (see [PROVISIONING.md](PROVISIONING.md#deploy)):
 

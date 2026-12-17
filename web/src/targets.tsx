@@ -10,9 +10,10 @@ import { ArrowLeft, KeyRound, Plus, RefreshCw, Server } from "lucide-react";
 import { Actor, api } from "./api";
 import { Empty, ErrorBox, Loading, Modal, SectionTitle } from "./components";
 import { Enrollment, Items, Target, ago, permissions, roleText, useResource } from "./prov-api";
-import { Capabilities, CodeBlock, ConfirmDialog, CopyButton, Gate, KernelNotice, LiveRegion, OneTimeSecret, StateBadge } from "./prov-components";
+import { Capabilities, CodeBlock, ConfirmDialog, CopyButton, Gate, LiveRegion, OneTimeSecret, StateBadge } from "./prov-components";
 import { ClientPager, useClientPages } from "./prov-paging";
 import { writePin } from "./secretseal";
+import { HostCheck } from "./host-check";
 import { KernelReport } from "./kernel-report";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -395,7 +396,7 @@ export function TargetDetail({ id, actor, epoch, navigate }: { id: string; actor
       </button>
       <SectionTitle eyebrow="TARGET" title={target.name} text={health(target)} action={<StateBadge state={target.state} />} />
       <LiveRegion message={announce} />
-      <KernelNotice />
+      <HostCheck target={target} refresh={t.reload} />
       <section className="panel">
         <div className="panel-title">
           <h2>Host</h2>
@@ -435,8 +436,8 @@ export function TargetDetail({ id, actor, epoch, navigate }: { id: string; actor
             <code>{target.job_key_id || "—"}</code>
           </div>
           <div>
-            <span>Kernel verified</span>
-            <strong>no — {target.kernel_verified ? "the API reported true, which protocol v1 never allows; treat as unverified" : "not yet verified on this host"}</strong>
+            <span>Local diagnostics</span>
+            <strong>Unsigned reports are for troubleshooting only.</strong>
             <KernelReport key={target.id} />
           </div>
           <div>
@@ -507,7 +508,7 @@ export function Targets({ actor, epoch, navigate }: { actor: Actor; epoch: numbe
           </Gate>
         }
       />
-      <KernelNotice />
+      <p className="form-note">Host enrollment confirms identity. An independent verifier can also check the VM boot inputs.</p>
       <div className="table-toolbar">
         <label className="check-row inline">
           <input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} />
@@ -531,7 +532,7 @@ export function Targets({ actor, epoch, navigate }: { actor: Actor; epoch: numbe
                 <th scope="col">State</th>
                 <th scope="col">Health</th>
                 <th scope="col">Kind and capabilities</th>
-                <th scope="col">Kernel</th>
+                <th scope="col">Independent check</th>
               </tr>
             </thead>
             <tbody>
@@ -554,7 +555,7 @@ export function Targets({ actor, epoch, navigate }: { actor: Actor; epoch: numbe
                     <Capabilities caps={t.capabilities} />
                   </td>
                   <td>
-                    <KernelNotice compact />
+                    <HostCheck target={t} compact />
                   </td>
                 </tr>
               ))}

@@ -102,6 +102,9 @@ func (s *Store) enrollHost(raw []byte, op *Operation) (hostproto.EnrollResponse,
 		return resp, err
 	}
 	keyID := hostproto.KeyID(ed25519.PublicKey(public))
+	if s.verifier != nil && keyID == hostproto.KeyID(s.verifier.key) {
+		return resp, fail(409, "key_reused", "The verifier cannot enroll as a host.")
+	}
 	stamped := stamp()
 	if _, err = tx.Exec("UPDATE hostd_keys SET retired=? WHERE target_id=? AND retired=''", stamped, targetID); err != nil {
 		return resp, err
@@ -474,6 +477,17 @@ func (s *Store) pollWork(tx *sql.Tx, t Target, req hostproto.PollRequest) (hostp
 			if err = s.cancelJobs(tx, "id=?", []any{p.id}, hostActor(t.ID), "job_key_mismatch", "The job is signed by job key "+env.KeyID+", but the host enrolled with "+t.JobKeyID+"; enroll the host again"); err != nil {
 				return resp, err
 			}
+			continue
+		}
+		var job hostproto.Job
+		if err = hostproto.Open(env, hostproto.DomainJob, s.JobKey.Public().(ed25519.PublicKey), &job); err != nil || job.ID != p.id || job.TargetID != t.ID {
+			return resp, fail(503, "invalid_job", "The queued job failed its signature or identity check.")
+		}
+		ok, e := s.checkDispatch(tx, t, job, p.state == "queued")
+		if e != nil {
+			return resp, e
+		}
+		if !ok {
 			continue
 		}
 		if _, err = tx.Exec("UPDATE jobs SET state='delivered',attempts=attempts+1,delivered=?,revision=revision+1 WHERE id=?", now.UnixMilli(), p.id); err != nil {

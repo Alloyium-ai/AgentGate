@@ -6,7 +6,7 @@ document; it fixes the shapes that each part builds against. Status of each part
 
 Kernel enforcement uses the guarded SSH POC (`poc/ssh-diagnostic`, `bpf/`). The
 [disposable guest](QUALIFICATION.md#disposable-guest-results) exercised selected decisions on a BPF LSM kernel.
-Every launch still reports `kernel_verified: false` because protocol v1 has no attestation field.
+See [independent VM boot checks](HOST-ATTESTATION.md) for the signed dispatch report. Kernel decisions remain host observations.
 
 ## Vocabulary
 
@@ -329,9 +329,7 @@ evidence blocks that `pilot-network-diagnostic` already writes, mount identities
 evidence for a launch with secrets (`broker_evidence`, below), start and end times, the exit code or reason,
 `domain_empty`, `enforcement_released`, and a `kernel_verified` flag. `kernel_verified` is never a
 host-asserted value: protocol v1 carries no verification report, so the service rejects a receipt or heartbeat that
-claims `true`, and every launch and target record stores `false` (a database check constraint on launches). Setting
-it requires a future verification report signed by an authority key distinct from every host key and validated by the
-service; until that exists it is always `false`.
+claims `true`, and every launch and target record stores `false` (a database check constraint on launches). The separate [attestation](HOST-ATTESTATION.md) on launch detail verifies VM boot inputs at dispatch. It never promotes guest event claims.
 
 `broker_evidence` (`agentgate.broker-evidence.v1`) is the host's summary of the launch broker's stats document after
 it checked the launch, target, configuration digest and endpoint: `config_sha256`, `listen`, `state`, `stop_reason`,
@@ -605,8 +603,7 @@ The full broker deployment with real DNS and upstreams remains unverified. The p
    agent already holds. The stop and expiry path therefore kills every process in the domain and empties it, and a
    launch ends `stopped` or `expired` only when the receipt confirms `domain_empty` and `enforcement_released`.
 7. A host key binds to a target only after an administrator approves its fingerprint; a token alone is not enough.
-8. `kernel_verified` is never taken from a host. It stays `false` until a verification report signed by an authority
-   distinct from every host key is validated by the service.
+8. A verifier outside the guest and control container can sign VM boot measurements. Protocol v1 rejects a host assertion of `kernel_verified`. The independent report applies only to its named inputs.
 
 ## Trusted computing base
 
@@ -919,6 +916,7 @@ The broker with a real upstream and the full VM walkthrough remain unverified. E
 | Launch runtime | `poc/ssh-diagnostic` (`launch.py`, `launch_job.py`, `mounts.py`, `restart-target.sh`) | implemented on the guarded-target path; the taskboard bridge is mounted only when a launch asks; host folders checked again against the host's mount roots and the protected trees generated from `hostproto` | Python tests plus a guarded Docker workload on Linux 6.8 with a writable mount and private listener | Appliance snapshot transfer and real upstream credentials |
 | Credential broker | `cmd/agentgate-broker`, `internal/broker`, `internal/secretseal` | implemented and connected to the policy, service, host agent and launch runtime; see [BROKER.md](BROKER.md#integration-status) | in process end to end with a TLS fake upstream; fuzz targets for paths, rules and headers | the container recipe, systemd, real DNS and upstreams |
 | Packaging | `Makefile` (`make agentgate`), `deploy/install.sh`, `compose.yaml`, `deploy/compose.*.yaml` | implemented | `install.sh --root` (checksums, refusals, idempotence); `make agentgate` builds and the guest ran the installer and Compose with a minimal control image | full release image with the complete VM walkthrough |
+| Independent host attestation | [Host verification](HOST-ATTESTATION.md) | Pinned Linux QEMU boot inputs, signed challenge at dispatch | Verification, replay and fail-closed dispatch tests | Hardware attestation and independent per-event capture |
 | Kernel verification on a BPF LSM host | `poc/ssh-diagnostic/verify-kernel.sh`, `verify-probe.sh`, `verify_kernel.py`, `docs/QUALIFICATION.md` | Per-program verifier results and allow/deny probes | 29 programs loaded and 33 checks passed on a disposable Linux 6.8 Docker host. Unit tests also simulate missing enforcement. | Other kernels and complete product qualification |
 
 Not built: `expose.placeholder_env`, a taskboard endpoint in a launch with secrets (needs a BPF change), brokers in the

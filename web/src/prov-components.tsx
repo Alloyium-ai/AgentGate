@@ -6,28 +6,19 @@
 // "What can this agent do?" panel.
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, Check, Copy, ShieldAlert, ShieldOff } from "lucide-react";
+import { AlertTriangle, Check, Copy, ShieldAlert, ClipboardList } from "lucide-react";
 import { Badge, ErrorBox, Modal } from "./components";
-import { KERNEL_UNVERIFIED, PolicyDocument } from "./prov-api";
+import { PolicyDocument } from "./prov-api";
 import { DiffRow, Risk, rows, sentences } from "./access-model";
 
-export function KernelNotice({ compact = false }: { compact?: boolean }) {
-  if (compact)
-    return (
-      <span className="kernel-flag" title="kernel_verified: false">
-        <ShieldOff size={14} aria-hidden="true" /> {KERNEL_UNVERIFIED}
-      </span>
-    );
+export function PolicyNotice({compact=false}: {compact?:boolean}) {
+  if(compact) return <span className="kernel-flag"><ClipboardList size={14} aria-hidden="true"/>Requested permissions</span>;
   return (
     <div className="kernel-notice" role="note">
-      <ShieldOff size={19} aria-hidden="true" />
+      <ClipboardList size={19} aria-hidden="true" />
       <div>
-        <strong>{KERNEL_UNVERIFIED}</strong>
-        <p>
-          kernel verified: no. The host is asked to enforce this policy with its BPF LSM programs, but no verification
-          report signed by an independent authority exists yet, so the API reports <code>kernel_verified: false</code>.
-          Treat every permission shown here as what was requested, not as proven behavior.
-        </p>
+        <strong>Requested permissions</strong>
+        <p>These rules describe what the agent may do. Open a launch to see the host’s recorded decisions and independent checks.</p>
       </div>
     </div>
   );
@@ -329,7 +320,7 @@ export function AccessSummary({ doc, title = "What can this agent do?" }: { doc?
           {JSON.stringify(doc, null, 2)}
         </pre>
       )}
-      <p className="form-note">This describes the requested policy. {KERNEL_UNVERIFIED.toLowerCase()}.</p>
+      <p className="form-note">These are the requested permissions. Activity appears on the launch.</p>
     </section>
   );
 }

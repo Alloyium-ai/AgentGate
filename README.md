@@ -75,7 +75,7 @@ sealed secret relay; packaging (`make agentgate`, `deploy/install.sh`, compose f
 
 **Verified on a disposable guest.** All 29 BPF programs loaded. A guarded Docker launch passed 33 checks with complete evidence and no event loss. A pinned-key SSH session ran Python and fetched a synthetic task over the bridge. A second test enrolled a host daemon, required another account to approve a launch, ran Python in Docker and returned logs and a receipt. The kernel probes used a private listener for the broker endpoint. The [guest results](docs/QUALIFICATION.md#disposable-guest-results) identify the tested revision and scope.
 
-**Still unverified.** This branch needs an end-to-end run with the release control image, credential broker and real upstream on a supported BPF-LSM kernel. The current protocol reports `kernel_verified: false` for every launch. A successful UI test cannot qualify host enforcement.
+**Still unverified.** This branch needs an end-to-end run with the release control image, credential broker and real upstream on a supported BPF-LSM kernel. The [independent verifier](docs/HOST-ATTESTATION.md) checks VM boot inputs at dispatch. The host reports runtime decisions separately. A successful UI test cannot qualify host enforcement.
 
 **Reviews.** Two independent adversarial review rounds examined this code. The findings they confirmed were fixed in
 follow-up commits with regression tests (the pull request lists them); a review does not show that no defect remains.

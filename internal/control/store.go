@@ -50,6 +50,7 @@ CREATE INDEX IF NOT EXISTS runs_agent_policy ON runs(agent_id,version_id,created
 PRAGMA user_version=1;`
 
 type Store struct {
+	verifier  *verifierPin
 	DB        *sql.DB
 	Authority ed25519.PrivateKey
 	mu        sync.Mutex
@@ -130,6 +131,10 @@ func OpenStore(dir string) (*Store, error) {
 		return nil, err
 	}
 	if err = s.loadJobKey(dir); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err = s.loadVerifier(os.Getenv("AGENTGATE_VERIFIER_FILE")); err != nil {
 		db.Close()
 		return nil, err
 	}

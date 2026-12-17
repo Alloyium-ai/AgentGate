@@ -290,7 +290,7 @@ function plan(spec, actor) {
       notices: [
         ...planned.filter((x) => x.wildcard_rules).map((x) => `WARNING: secret ${x.ref} uses wildcard rules: the broker forwards every method on every path of ${x.upstreams.join(", ")} with the credential`),
         ...(planned.length ? [`the agent reaches its secrets only through the broker at ${BROKER.address}:${BROKER.port}; the taskboard TCP endpoint is not allowed in this launch`] : []),
-        "kernel_verified is false: this enforcement has not been verified on a BPF LSM kernel",
+        "kernel_verified is false for policy plans. See the launch for host observations and independent attestation.",
       ],
     },
   };
@@ -639,6 +639,19 @@ function hostRun(l) {
   );
 }
 function hostFinish(l) {
+  // The API's historical verifier projection is distinct from this
+  // launch's deliberately incomplete guest receipt.
+  const at = Date.now() - 60_000;
+  l.attestation = {
+    status: "verified", checked_ms: at,
+    envelope: {domain: "agentgate.attestation.v1", key_id: "ed25519:" + "f".repeat(32), payload: "fixture", signature: "fixture"},
+    report: {
+      challenge: {target_id: l.target_id, host_key_id: hostKeyID(host.hostPub), nonce: "4".repeat(64),
+        launch_id: l.id, job_id: newID(), policy_digest: l.policy_digest, spec_digest: l.spec_digest},
+      measured_ms: at, expires_ms: at + 30_000, instance: "7".repeat(64), baseline_sha256: "6".repeat(64),
+      inputs: {kernel_sha256: "1".repeat(64), initrd_sha256: "2".repeat(64), qemu_sha256: "3".repeat(64), argv_sha256: "4".repeat(64)},
+    },
+  };
   logs[l.id].push({ seq: 3, time: now(), stream: "stdout", text: "[output truncated at the 1 MiB launch log limit]" });
   l.receipt = {
     version: "agentgate.receipt.v1",
@@ -778,7 +791,7 @@ const value = "sk-test-QA-browser-sealed-" + randomBytes(6).toString("hex");
 try {
   await step("add target, show the token once, approve the host key", async () => {
     await go("targets", "alice");
-    await text("Kernel enforcement not yet verified on this host").waitFor();
+    await text("Host enrollment confirms identity. An independent verifier can also check the VM boot inputs.").waitFor();
     await page.getByRole("button", { name: "Add target" }).click();
     await page.getByLabel("Target name").fill("build-host");
     await page.getByRole("textbox", { name: "Reason", exact: true }).fill("Enroll the build host");
@@ -818,7 +831,7 @@ try {
     assert.equal(JSON.parse(approve.body).host_key_id, hostKeyID(host.hostPub));
     const pins = await page.evaluate(() => localStorage.getItem("agentgate.known-targets.v1"));
     assert.equal(JSON.parse(pins)[findTarget("build-host").id], hostKeyID(host.hostPub), "approval pins the host key in this browser");
-    await text("no — not yet verified on this host").waitFor();
+    await text("No independent host check").waitFor();
     await text("none: every host folder mount is refused").waitFor();
     await text("/srv/repos/app").waitFor();
     await text("+1.2 s against the service").waitFor();
@@ -859,7 +872,7 @@ try {
     await noHorizontalScroll("kernel-report");
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
-    await text("no — not yet verified on this host").waitFor();
+    await text("No independent host check").waitFor();
     assert.equal(requests.some((req) => JSON.stringify(req).includes("QA-7731")), false);
     await page.getByRole("button", { name: "Inspect local report" }).click();
     assert.equal(await dialog.getByText("Local diagnostic QA-7731", { exact: false }).count(), 0);
@@ -969,7 +982,7 @@ try {
     await page.getByRole("button", { name: "Review & plan" }).click();
     await page.locator(".plan").waitFor();
     await page.locator(".plan").getByText("the profile requires approval").waitFor();
-    await page.locator(".plan").getByText("kernel_verified is false: this enforcement has not been verified on a BPF LSM kernel").waitFor();
+    await page.locator(".plan").getByText("Requested permissions", { exact: true }).waitFor();
     await page.locator(".plan").getByRole("cell", { name: "/srv/repos/app" }).waitFor();
     await page.getByRole("heading", { name: "What can this agent do? (effective launch policy)" }).waitFor();
     const planned = JSON.parse(requests.filter((r) => r.path === "launch-plans").at(-1).body);
@@ -1052,6 +1065,11 @@ try {
     hostFinish(launches.find((l) => l.id === launchID));
     await page.locator(".section-title .badge", { hasText: "stopped" }).waitFor({ timeout: 10000 });
     await page.getByRole("heading", { name: "Evidence receipt" }).waitFor();
+    await text("VM boot verified at dispatch").waitFor();
+    await text("Partial host receipt").waitFor();
+    await page.locator(".check-details summary").click();
+    await text("Verifier key").waitFor();
+    await page.locator(".check-details summary").click();
     await page.getByRole("cell", { name: "open_read" }).waitFor();
     await text("/etc/shadow").waitFor();
     await text("api.model.example").waitFor();
@@ -1424,6 +1442,7 @@ try {
     await text("Page 1 · 25 of at most 25 per page").waitFor();
     await page.getByRole("button", { name: "Next" }).click();
     await text("Page 2").waitFor();
+    await rows.first().waitFor();
     const second = await rows.count();
     assert.ok(second > 0 && second <= 25);
     const paged = requests.filter((r) => r.method === "GET" && r.path === "launches" && r.url.includes("cursor="));

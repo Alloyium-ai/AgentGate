@@ -45,6 +45,7 @@ type Target struct {
 	Updated          string          `json:"updated_at"`
 	Revision         int             `json:"revision"`
 	KernelVerified   bool            `json:"kernel_verified"`
+	Attestation      *Attestation    `json:"attestation,omitempty"`
 	// RetiringSince is set while a retired target's host still has to
 	// confirm the removal of its secrets; the target is then "retiring".
 	RetiringSince string `json:"retiring_since,omitempty"`
@@ -172,11 +173,23 @@ func (s *Store) Targets() ([]Target, error) {
 		}
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		s.checkTarget(&out[i])
+	}
+	return out, nil
 }
 
 // TargetDetail returns one target.
-func (s *Store) TargetDetail(ref string) (Target, error) { return s.targetBy(s.DB, ref) }
+func (s *Store) TargetDetail(ref string) (Target, error) {
+	t, err := s.targetBy(s.DB, ref)
+	if err == nil {
+		s.checkTarget(&t)
+	}
+	return t, err
+}
 
 func newEnrollmentToken() string { return "agtenr_" + randomToken() }
 

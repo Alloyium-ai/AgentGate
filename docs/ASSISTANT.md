@@ -10,6 +10,12 @@ The control plane asks the configured model to choose between two built-in ways 
 
 Watch for six decisions. The agent writes and reads test cases in its workspace, tries to read a harmless, world-readable fixture beneath a denied directory, tries a TCP connection to a reserved documentation address, then saves and verifies its results. Expand a row to inspect its path or address, hook family, ring sequence and rule index. Index zero can indicate a default decision. The timestamps show when the service recorded each event. Only guard events reported by this launch's host enter the table. Agent output stays separate. The table filters out unrelated activity and repeated operations. The receipt contains aggregate counters, evidence completeness and teardown status. Protocol v1 has no independent kernel attestation and keeps `kernel_verified` false.
 
+## Check a PR’s CI status
+
+In an authorized browser, choose **Check PR CI status** or type **check PR CI status**. This starts a read-only agent for one operator-pinned commit. It reads the live CI API through a private relay, checks for stale or incomplete results, tests the private file and network boundaries, and saves and reads back the projected status. A successful agent run can report failing or pending CI. It cannot approve, comment on or merge a PR. The agent uses fixed decision rules. No CI data or job choice goes to a model.
+
+Expand the connection to **10.10.10.10:8080** to see the observed network decision. The kernel controls access to that endpoint. The relay controls which GET it can serve. The agent reports the result as output. A successful connection alone cannot establish a successful GET. The separate [VM report](HOST-ATTESTATION.md) describes the boot measurements.
+
 ### Enable the live demo
 
 1. Use a dedicated [execution host](PROVISIONING.md#host-job-protocol) with BPF LSM, cgroup v2 and rootful Docker. Build the guard, scripts, host daemon and `coding-target` from the same revision. Use a local repository digest. Enroll this target as `demo-sandbox`, compare its host key with the guest console before accepting it and leave host mount roots empty.
@@ -18,6 +24,14 @@ Watch for six decisions. The agent writes and reads test cases in its workspace,
 4. Verify `GET /api/v1/assistant` returns `live_demo: true` for the intended session. Check the model selection, guard decisions, exit code and receipt on a real run. A busy or offline target, changed host key or different policy digest blocks a new run.
 
 The shortcut is a browser-only `POST /api/v1/assistant/live-demo` with the single field `{"message":"launch a demo agent"}`, same-origin CSRF protection and an idempotency key. It accepts a launcher, administrator or the configured editor with current editor permissions. It accepts no image, profile, program, mounts, environment or other user-supplied inputs. The run has a 120-second limit and the service allows only one active job on that target when submitting the demo. The ordinary chat planner cannot submit the job, and API tokens cannot call the shortcut. The normal approval and delivery checks still apply.
+
+### Enable the CI shortcut on the dedicated guest
+
+1. Complete the live demo and [independent verifier](HOST-ATTESTATION.md) setup. Build the guard, daemon, scripts and coding target from this revision. Keep the pinned image, host, subject and `demo-locked` v1 binding. CI is available to the bound human and administrators. General launches using that profile still require review.
+2. Configure the isolated guest’s existing service at `10.10.10.10:8080`. Install [ci_status.py](../poc/ssh-diagnostic/ci_status.py) alongside its trusted handler and in the launcher (the normal configuration step installs the launcher copy). Dispatch `GET /ci/status` to `ci_status.serve(self)` before the existing taskboard handler. Leave the original taskboard credential check in place. Use a dedicated service account without access to Docker. Keep the listener private to the guest.
+3. Place a root-owned, service-readable `/etc/agentgate/ci-status.json` outside all workload mounts. Set `image` to the exact repository digest in the live binding and `url` to the fixed private IPv4 CI origin plus `/ci/OWNER/REPO/commit/40_LOWERCASE_HEX`. Prefer HTTPS. Plain HTTP needs explicit `allow_private_http: true` on a trusted private network and cannot authenticate the CI response. The adapter refuses redirects, proxies, URL credentials, other endpoints and oversized bodies.
+4. Add `ci_commit_sha256` to the control plane’s live demo binding. Use the lowercase SHA-256 of the exact 40 ASCII commit characters without a newline. Restart the service. Verify `ci_check` on the assistant API under the authorized account. A different URL, repository, commit, image, source IP or launch ID fails closed. Removing the field disables the shortcut.
+5. The launcher opens a root-owned locked file in the guest for at most 30 seconds, after attaching the guard. The relay checks it before and after the upstream read. The agent gets only a commit fingerprint, a state, the job and pending counts and flags for completeness and staleness. The HTTP request carries no upstream credential. No ticket content, repository name, job name or CI URL is in the projected result. A ticket reader needs separate authorization.
 
 ### Simulate a policy in memory
 

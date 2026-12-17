@@ -35,7 +35,7 @@ def install_runtime(source, root):
              'prepare-command.sh', 'start-target.sh', 'restart-target.sh', 'start-guard.sh',
              'install-key.py', 'stop.py', 'prepare-policy.py', 'prepare-resolver.py', 'mounts.py',
              # The launch runtime and its shared custody module, used by agentgate-hostd.
-             'domain_control.py', 'launch.py', 'launch_job.py', 'image_contract.py',
+             'domain_control.py', 'launch.py', 'launch_job.py', 'image_contract.py', 'ci_status.py',
              'verify-kernel.sh', 'verify-probe.sh', 'verify_kernel.py']
     for name in names:
         shutil.copyfile(source / name, root / name)

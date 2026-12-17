@@ -206,14 +206,21 @@ func (p config) peer(c *net.UnixConn) bool {
 	return inGroup(fmt.Sprintf("/proc/%d", peer.Pid), p.ClientGroup)
 }
 
-func (p config) handle(c *net.UnixConn, key ed25519.PrivateKey) {
+func (p config) handle(c *net.UnixConn, key ed25519.PrivateKey, reverse bool) {
 	defer c.Close()
-	if c.SetDeadline(time.Now().Add(1500*time.Millisecond)) != nil || !p.peer(c) {
+	if !reverse && c.SetDeadline(time.Now().Add(1500*time.Millisecond)) != nil {
+		return
+	}
+	if !p.peer(c) {
+		log.Print("control peer identity mismatch")
 		return
 	}
 	data, e := bufio.NewReaderSize(c, 2048).ReadSlice('\n')
 	var req hostproto.Challenge
 	if e != nil || hostproto.DecodeStrict(data, &req) != nil || !req.Valid() || req.TargetID != p.TargetID || req.HostKeyID != p.HostKeyID {
+		return
+	}
+	if c.SetWriteDeadline(time.Now().Add(1500*time.Millisecond)) != nil {
 		return
 	}
 	m, id, e := p.measure()
@@ -229,7 +236,23 @@ func (p config) handle(c *net.UnixConn, key ed25519.PrivateKey) {
 	}
 }
 
+// Where MAC policy disallows a container connecting to a native process,
+// the signer initiates three idle, single-use streams. Control still selects
+// a fresh nonce and must verify each signed response.
+func (p config) connect(key ed25519.PrivateKey) {
+	for {
+		c, e := net.DialUnix("unix", nil, &net.UnixAddr{Name: p.Socket, Net: "unix"})
+		if e != nil {
+			time.Sleep(time.Second)
+			continue
+		}
+		p.handle(c, key, true)
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 func main() {
+	reverse := flag.Bool("connect", false, "connect to a control-owned private Unix listener")
 	cfg := flag.String("config", "", "operator JSON configuration")
 	seed := flag.String("key", "", "private seed file")
 	initKey := flag.Bool("init", false, "generate a key exclusively, print control pin and exit")
@@ -272,13 +295,19 @@ func main() {
 		log.Fatal("host key reuse")
 	}
 	if *initKey || *pin {
-		if e = json.NewEncoder(os.Stdout).Encode(map[string]string{"target_id": p.TargetID, "host_key_id": p.HostKeyID, "public_key": hostproto.EncodeKey(public), "baseline_sha256": p.reference().Digest(), "socket": p.ClientSocket}); e != nil {
+		if e = json.NewEncoder(os.Stdout).Encode(map[string]any{"target_id": p.TargetID, "host_key_id": p.HostKeyID, "public_key": hostproto.EncodeKey(public), "baseline_sha256": p.reference().Digest(), "socket": p.ClientSocket, "listen": *reverse}); e != nil {
 			log.Fatal(e)
 		}
 		return
 	}
 	if e = unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0); e != nil {
 		log.Fatal(e)
+	}
+	if *reverse {
+		go p.connect(key)
+		go p.connect(key)
+		p.connect(key)
+		return
 	}
 	if st, e := os.Lstat(p.Socket); e == nil {
 		if st.Mode()&os.ModeSocket == 0 {
@@ -310,7 +339,7 @@ func main() {
 		}
 		select {
 		case slots <- struct{}{}:
-			go func() { defer func() { <-slots }(); p.handle(conn, key) }()
+			go func() { defer func() { <-slots }(); p.handle(conn, key, false) }()
 		default:
 			conn.Close()
 		}

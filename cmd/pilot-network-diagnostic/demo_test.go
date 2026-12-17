@@ -22,3 +22,15 @@ func TestDemoFeedIsBoundedAndFiltersUnrelatedEvents(t *testing.T) {
 		t.Fatal(b.String())
 	}
 }
+
+func TestStatusRelayOnlyAtReviewedPort(t *testing.T) {
+	var b bytes.Buffer
+	f := newDemoFeed(&b)
+	for i, port := range []uint32{8081, 8080, 8080} {
+		f.network(event{Sequence: uint64(i + 1), Hook: 1, Protocol: 6, Address: [16]byte{10, 10, 10, 10}, Port: port, Allowed: 1})
+	}
+	f.close()
+	if b.String() != "agentgate.guard.v1 connect allow 10.10.10.10:8080 2 0\n" {
+		t.Fatal(b.String())
+	}
+}

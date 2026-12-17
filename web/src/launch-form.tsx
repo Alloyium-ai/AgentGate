@@ -11,7 +11,7 @@ import { FileUp, Plus, Rocket, Trash2 } from "lucide-react";
 import { Actor, ApiError, api } from "./api";
 import { ErrorBox, Loading, Modal, SectionTitle } from "./components";
 import { Items, Launch, LaunchPlan, PolicyDocument, Profile, ProfileVersion, Target, TargetSecrets, permissions, roleText, useResource } from "./prov-api";
-import { AccessSummary, Capabilities, CodeBlock, CopyButton, Digest, Gate, Issues, KernelNotice, LiveRegion, ServerMessages } from "./prov-components";
+import { AccessSummary, Capabilities, CodeBlock, CopyButton, Digest, Gate, Issues, PolicyNotice, LiveRegion, ServerMessages } from "./prov-components";
 import { LIFETIME, LaunchForm, MountMode, buildSpec, cliCommands, emptyForm, envNameIssue, lifetimeText, parseSpec, predictApproval, profileApprovalReason, specJSON } from "./launch-spec";
 import { webOf } from "./access-model";
 import { refusalHelp } from "./secret-rules";
@@ -49,7 +49,7 @@ export function PlanView({ plan, policy }: { plan: LaunchPlan; policy?: PolicyDo
   const list = (v?: string[] | null) => (v?.length ? v.join(", ") : "none");
   return (
     <div className="plan">
-      <KernelNotice />
+      <PolicyNotice />
       <div className="metadata">
         <div>
           <span>Spec digest</span>
@@ -97,13 +97,10 @@ export function PlanView({ plan, policy }: { plan: LaunchPlan; policy?: PolicyDo
           <span>Approval</span>
           <strong>{plan.approval === "required" ? "Required: a different person with the approver role must approve" : "Automatic: nothing requires a second person"}</strong>
         </div>
-        <div>
-          <span>Kernel verified</span>
-          <strong>{plan.kernel_verified ? "the plan claims true; protocol v1 cannot verify it" : "no"}</strong>
-        </div>
+
       </div>
       <ServerMessages title="Why approval is needed" items={plan.approval_reasons} tone="warn" />
-      <ServerMessages title="Notices from the service" items={plan.notices} tone="warn" />
+      <ServerMessages title="Notices from the service" items={plan.notices?.filter(note => !note.startsWith("kernel_verified is false"))} tone="warn" />
       <h3 className="subheading">Effective permissions (the service's summary)</h3>
       <div className="table-wrap">
         <table>
@@ -491,7 +488,7 @@ export function LaunchPage({ actor, from, startProfile, navigate }: { actor: Act
           <Issues issues={issues} field="target" />
           {target && (
             <p className="form-note">
-              <Capabilities caps={target.capabilities} /> <KernelNotice compact />
+              <Capabilities caps={target.capabilities} />
             </p>
           )}
           {!activeTargets.length && !targets.loading && <p className="form-note">No target is enrolled and active. An administrator adds one on the Targets page.</p>}

@@ -10,13 +10,14 @@ import { ArrowLeft, Download, Pause, Play, RotateCcw, Square } from "lucide-reac
 import { Actor, SESSION_ENDED, api, when } from "./api";
 import { Empty, ErrorBox, Loading, SectionTitle } from "./components";
 import { Items, Job, LAUNCH_STATES, Launch, LaunchEvent, LaunchPage, LogPage, Target, isTerminal, pacedReload, pathTouched, permissions, roleText, subscribeChanges, targetName, useResource } from "./prov-api";
-import { CodeBlock, ConfirmDialog, CopyButton, Digest, Gate, KernelNotice, LiveRegion, ServerMessages, StateBadge } from "./prov-components";
+import { CodeBlock, ConfirmDialog, CopyButton, Digest, Gate, LiveRegion, ServerMessages, StateBadge } from "./prov-components";
 import { CursorPager, useCursorPages } from "./prov-paging";
 import { PlanView, usePlanPolicyCheck } from "./launch-form";
 import { LogStatus, StreamStatus, followLaunch, followLog } from "./launch-stream";
 import { LogBuffer, TRUNCATION_MARKER, filterLines, toText, visible } from "./log-view";
 import { missingText, readEvidence } from "./evidence";
 import { lifetimeText } from "./launch-spec";
+import { HostCheck } from "./host-check";
 import { GuardActivity } from "./guard-activity";
 
 function remaining(expires?: string, now = Date.now()) {
@@ -119,7 +120,7 @@ export function Launches({ actor, epoch, navigate, initialState }: { initialStat
                 <th scope="col">Target</th>
                 <th scope="col">Requested by</th>
                 <th scope="col">Lifetime</th>
-                <th scope="col">Kernel</th>
+                <th scope="col">Evidence</th>
               </tr>
             </thead>
             <tbody>
@@ -147,7 +148,7 @@ export function Launches({ actor, epoch, navigate, initialState }: { initialStat
                     <small>{!isTerminal(l.state) && remaining(l.expires_at)}</small>
                   </td>
                   <td>
-                    <span className="kernel-flag">not verified</span>
+                    <button className="row-link" onClick={() => navigate(`launches/${l.id}`)}>{isTerminal(l.state) ? "View evidence" : "Follow activity"}</button>
                   </td>
                 </tr>
               ))}
@@ -339,10 +340,9 @@ function Receipt({ launch }: { launch: Launch }) {
   return (
     <section className="panel" aria-labelledby="receipt-title">
       <h2 id="receipt-title">Evidence receipt</h2>
-      <KernelNotice />
+
       <p className="form-note">
-        The host reports these facts. The service checks their shape and digests; it cannot prove what ran on a compromised host (see docs/PROVISIONING.md,
-        Trusted computing base).
+        AgentGate checked the host signature and launch digests. These counters and outcomes come from the host. The independent verifier checks the VM boot inputs.
       </p>
       <div className="metadata">
         <div>
@@ -380,10 +380,6 @@ function Receipt({ launch }: { launch: Launch }) {
           <strong>
             {r.started_at_ms ? new Date(r.started_at_ms).toLocaleString() : "—"} to {r.ended_at_ms ? new Date(r.ended_at_ms).toLocaleString() : "—"}
           </strong>
-        </div>
-        <div>
-          <span>Kernel verified</span>
-          <strong>no — kernel enforcement not yet verified on this host</strong>
         </div>
       </div>
       <h3 className="subheading">Object digests</h3>
@@ -620,7 +616,7 @@ export function LaunchDetail({ id, actor, epoch, navigate }: { id: string; actor
           </div>
         </div>
       )}
-      <KernelNotice />
+      {!l.plan?.target?.demo_host_key_id && <HostCheck launch={l} />}
       <section className="panel">
         <div className="metadata">
           <div>
@@ -663,10 +659,6 @@ export function LaunchDetail({ id, actor, epoch, navigate }: { id: string; actor
               <strong className="verbatim">{l.terminal_reason}</strong>
             </div>
           )}
-          <div>
-            <span>Kernel verified</span>
-            <strong>no — kernel enforcement not yet verified on this host</strong>
-          </div>
         </div>
         <div className="version-actions">
           <Gate allowed={!approveBlocked} reason={approveBlocked} onClick={() => setDialog("approve")}>

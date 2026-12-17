@@ -47,6 +47,8 @@ type Props = {
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 const liveCommand =
   /^(?:(?:please|i want to|can you|i would like to) +)?(?:launch|start|run) +(?:a +|the +)?(?:live +)?demo(?: +agent)?(?: +for me)?[.!?]?$|^\/live-demo$/i;
+const ciCommand =
+  /^(?:(?:please|can you) +)?(?:(?:check|show|run) +(?:the +)?(?:(?:demo|pinned) +)?(?:pr +)?ci(?: +(?:status|checks?))?|check +(?:the +)?(?:pinned +)?pr +checks|launch +(?:a +)?ci +agent|\/ci)[.!?]?$/i;
 const credential =
   /-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:sk-[a-z0-9_-]{10,}|agt(?:enr|api|tok)?_[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{10,}|github_pat_[a-z0-9_]{12,}|eyJ[a-z0-9_-]{8,}\.[a-z0-9_-]{6,}\.|bearer\s+\S{5,})|(?:passw(?:or)?d|api[-_ ]?key|access[-_ ]?token|client[-_ ]?secret|authorization|private[-_ ]?key|cookie|token|secret)["']?\s*(?:[:=]|\bis\s)\s*\S|https?:\/\/[^\s/]+:[^\s/]+@/i;
 const readableError = (e: unknown) =>
@@ -73,7 +75,9 @@ function receipt(data: Record<string, any>) {
 
 export function Assistant({ session, page, popup, close, focus, navigate, refresh }: Props) {
   const active = page || popup;
-  const config = useResource<{ ai: boolean; tools: string[]; live_demo?: boolean }>(active ? "assistant" : null);
+  const config = useResource<{ ai: boolean; tools: string[]; live_demo?: boolean; ci_check?: boolean }>(
+    active ? "assistant" : null,
+  );
   const canDemo = !!config.data?.live_demo;
   const profiles = useResource<Items<Profile>>(active ? "profiles" : null);
   const name =
@@ -249,7 +253,7 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
     while (history.length && bytes(JSON.stringify(body)) > 24000) history.shift();
     setTurns((prev) => [...prev.slice(-23), { id, prompt: text, created: Date.now() }]);
     try {
-      const live = liveCommand.test(text);
+      const live = liveCommand.test(text) || ciCommand.test(text);
       const reply = await api<Reply>(
         live ? "assistant/live-demo" : "assistant",
         "POST",
@@ -266,7 +270,7 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
       } else
         change(id, {
           error: controller.signal.aborted
-            ? liveCommand.test(text)
+            ? liveCommand.test(text) || ciCommand.test(text)
               ? "Stopped waiting. Check Launches before retrying."
               : "Stopped. No changes were submitted."
             : readableError(e),
@@ -313,7 +317,14 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
           text: "Evaluate a sample workload in memory",
           prompt: "/demo",
         },
-    { icon: History, label: "Review activity", text: ai ? "Show the five most recent audit events" : "/audit" },
+    config.data?.ci_check
+      ? {
+          icon: FileCheck2,
+          label: "Check PR CI status",
+          text: "Read checks for the pinned commit in a guarded run",
+          prompt: "Check PR CI status",
+        }
+      : { icon: History, label: "Review activity", text: ai ? "Show the five most recent audit events" : "/audit" },
   ];
   const pendingLabel =
     pending?.reply?.kind === "secure"
@@ -406,13 +417,15 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
             </span>
             <h1>What would you like to do?</h1>
             <p>
-              {canDemo
-                ? "Launch a demo agent to watch the host enforce its policy. The demo submits immediately. Other deployments start with a review."
-                : ai
-                  ? "Ask about access, change a policy or plan a deployment. You review changes before they take effect."
-                  : config.loading
-                    ? "Checking your workspace…"
-                    : "Use a local command below. Natural language requires a configured model gateway."}
+              {config.data?.ci_check
+                ? "Check the pinned PR commit or launch a demo agent. Both start immediately with the locked policy. Other deployments start with a review."
+                : canDemo
+                  ? "Launch a demo agent to watch the host enforce its policy. The demo submits immediately. Other deployments start with a review."
+                  : ai
+                    ? "Ask about access, change a policy or plan a deployment. You review changes before they take effect."
+                    : config.loading
+                      ? "Checking your workspace…"
+                      : "Use a local command below. Natural language requires a configured model gateway."}
             </p>
             <div className="ai-examples">
               {examples.map(({ icon: Icon, label, text, prompt }) => (
@@ -454,11 +467,13 @@ export function Assistant({ session, page, popup, close, focus, navigate, refres
                     ) : !reply ? (
                       <span className="ai-wait">
                         <LoaderCircle size={16} />
-                        {liveCommand.test(prompt)
-                          ? "Preparing a guarded test run…"
-                          : /^(?:\/demo|run (?:a )?demo)|\bdemo\b/i.test(prompt)
-                            ? "Checking the policy and drafting sample release notes…"
-                            : "Checking your request…"}
+                        {ciCommand.test(prompt)
+                          ? "Checking the VM and preparing the CI agent…"
+                          : liveCommand.test(prompt)
+                            ? "Preparing a guarded test run…"
+                            : /^(?:\/demo|run (?:a )?demo)|\bdemo\b/i.test(prompt)
+                              ? "Checking the policy and drafting sample release notes…"
+                              : "Checking your request…"}
                       </span>
                     ) : (
                       <>

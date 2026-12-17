@@ -219,7 +219,7 @@ func (s *Server) assistant(w http.ResponseWriter, r *http.Request, c call) {
 			}
 		}
 		sort.Strings(allowed)
-		jsonResponse(w, 200, map[string]any{"ai": configured, "tools": allowed, "live_demo": s.Assistant != nil && s.Assistant.live.canRun(c.Operation)})
+		jsonResponse(w, 200, map[string]any{"ai": configured, "tools": allowed, "live_demo": s.Assistant != nil && s.Assistant.live.canRun(c.Operation), "ci_check": s.ciEnabled(c.Operation)})
 		return
 	}
 	var in AssistantInput

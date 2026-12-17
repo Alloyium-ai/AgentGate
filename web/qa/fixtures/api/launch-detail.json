@@ -63,7 +63,7 @@
       "notices": [
         "WARNING: secret wild-api uses wildcard rules: the broker forwards every method on every path of api.wild.example with the credential",
         "the agent reaches its secrets only through the broker at 172.30.137.10:8443; the taskboard TCP endpoint is not allowed in this launch",
-        "kernel_verified is false: this enforcement has not been verified on a BPF LSM kernel",
+        "kernel_verified is false for policy plans. See the launch for host observations and independent attestation.",
         "the target does not advertise bpf-lsm; the host fails closed if it cannot enforce the policy"
       ],
       "permissions": {

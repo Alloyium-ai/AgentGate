@@ -289,6 +289,9 @@ func (e *env) targetStatus(ctx context.Context, ref string) error {
 		{"mount roots", joinOr(t.MountRoots, "none (every host folder mount is refused)")}, {"host mount roots", t.hostRootsText()},
 		{"heartbeat", fmt.Sprintf("every %ds", t.HeartbeatSeconds)}, {"kernel verified", fmt.Sprint(t.KernelVerified)},
 	})
+	if t.Attestation != nil {
+		e.p.line("Independent VM boot check  %s", t.Attestation.Status)
+	}
 	if next := targetNext(t, pin); next != "" {
 		e.p.line("\nnext: %s", next)
 	}

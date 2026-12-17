@@ -44,6 +44,9 @@ func (f *demoFeed) file(d denial, allowed bool) {
 }
 
 func (f *demoFeed) network(e event) {
+	if f != nil && e.Hook == 1 && e.Protocol == 6 && e.Port == 8080 && e.Address == [16]byte{10, 10, 10, 10} {
+		f.record("connect", "10.10.10.10:8080", e.Sequence, e.RuleIndex, e.Allowed == 1)
+	}
 	if f != nil && e.Hook == 1 && e.Protocol == 6 && e.Port == 443 && e.Address == [16]byte{192, 0, 2, 1} {
 		f.record("connect", "192.0.2.1:443", e.Sequence, e.RuleIndex, e.Allowed == 1)
 	}

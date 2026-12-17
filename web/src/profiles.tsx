@@ -10,7 +10,7 @@ import { ArrowLeft, ArrowRight, Download, FileUp, History, Layers, Plus, Rocket,
 import { Actor, ApiError, api, when } from "./api";
 import { Empty, ErrorBox, Loading, Modal, SectionTitle } from "./components";
 import { GrantEdit, GrantResult, Items, Preset, Profile, ProfileVersion, permissions, roleText, useResource } from "./prov-api";
-import { AccessSummary, ConfirmDialog, DiffTable, Digest, Gate, KernelNotice, LiveRegion, RiskBadge, ServerMessages } from "./prov-components";
+import { AccessSummary, ConfirmDialog, DiffTable, Digest, Gate, PolicyNotice, LiveRegion, RiskBadge, ServerMessages } from "./prov-components";
 import { DEVICES, EXPLAIN, MOUNT_ROOT, SIGNALS, WEB_PROTOCOLS, describeEdit, diffDocuments, editIssue, mountsOf, webLabel, webOf } from "./access-model";
 import { duplicateKey } from "./launch-spec";
 import { PolicySwitcher } from "./policy-profile";
@@ -889,7 +889,7 @@ export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate
         <span className="badge">v{current.number}{current.number===latest.number ? " · latest" : ""}</span>
         <span>{webOf(current.document).length ? webOf(current.document).join(" · ").toUpperCase() : "No public web"}</span>
         <span>{current.document.filesystem ? "Filesystem and process controls" : "Network only · upgrade required for launch"}</span>
-        <KernelNotice compact/>
+        <PolicyNotice compact/>
         {p.editProfiles && current.id===latest.id && <button className="text-button" onClick={()=>document.getElementById("editor-title")?.focus()}>Change access <ArrowRight size={14}/></button>}
       </div>
       <section className="panel approval-panel">
@@ -1047,7 +1047,7 @@ export function ProfileDetail({ id: profileRef, selected, actor, epoch, navigate
           )}
         </section>
       </div>
-      <KernelNotice />
+      <PolicyNotice />
       {dialog === "approval" && current && (
         <ConfirmDialog
           title={`Let launchers start version ${current.number} alone`}

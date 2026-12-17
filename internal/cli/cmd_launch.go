@@ -845,6 +845,9 @@ func (e *env) show(ctx context.Context, id string) error {
 			pairs = append(pairs, kv)
 		}
 	}
+	if l.Attestation != nil {
+		pairs = append(pairs, [2]string{"VM boot at dispatch", l.Attestation.Status})
+	}
 	pairs = append(pairs, [2]string{"kernel verified", fmt.Sprint(l.KernelVerified)})
 	e.p.fields("", pairs)
 	var plan LaunchPlan

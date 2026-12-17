@@ -27,7 +27,7 @@ import {
   targetName,
   useResource,
 } from "./prov-api";
-import { KernelNotice, StateBadge } from "./prov-components";
+import { StateBadge } from "./prov-components";
 import { lifetimeText } from "./launch-spec";
 
 export const EXPIRING_WINDOW_MS = 30 * 60 * 1000;
@@ -323,7 +323,7 @@ export function ProvisioningOverview({
           </a>
         </div>
       </div>
-      <KernelNotice compact />
+
     </section>
   );
 }

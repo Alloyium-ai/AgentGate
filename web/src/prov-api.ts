@@ -12,7 +12,21 @@ import { pacedReload, pathTouched, subscribeChanges } from "./changes";
 export { pacedReload, parseChange, pathTouched, publishChange, subscribeChanges } from "./changes";
 export type { ChangeNotice } from "./changes";
 
+export type HostAttestation = {
+  status: "verified" | "offline" | "unavailable" | "mismatch" | "untrusted" | "rejected";
+  checked_ms?: number;
+  envelope?: {domain: string; key_id: string; signature: string; payload: string};
+  report?: {
+    challenge: {target_id: string; host_key_id: string; nonce: string; job_id?: string; launch_id?: string; policy_digest?: string; spec_digest?: string};
+    measured_ms: number;
+    expires_ms: number;
+    baseline_sha256: string;
+    instance: string;
+    inputs: {kernel_sha256:string; initrd_sha256:string; qemu_sha256:string; argv_sha256:string};
+  };
+};
 export type Target = {
+  attestation?: HostAttestation;
   id: string;
   name: string;
   state: string;
@@ -176,7 +190,7 @@ export type PlanBroker = { address: string; port: number; subnet: string; target
 export type LaunchPlan = {
   spec_digest: string;
   policy_digest: string;
-  target: { id: string; name: string; demo_host_key_id?: string };
+  target: { id: string; name: string; demo_host_key_id?: string; verifier_key_id?: string; verifier_baseline?: string };
   profile: Record<string, unknown>;
   mode: string;
   lifetime_seconds: number;
@@ -196,6 +210,7 @@ export type LaunchPlan = {
   notices: string[];
 };
 export type Launch = {
+  attestation?: HostAttestation;
   id: string;
   name: string;
   spec_digest: string;
@@ -356,7 +371,7 @@ export const ROLES = ["viewer", "auditor", "editor", "launcher", "approver", "ad
 
 // The honest wording every target and launch view uses. Protocol v1 carries
 // no kernel verification report, so the API always reports false.
-export const KERNEL_UNVERIFIED = "Kernel enforcement not yet verified on this host";
+
 
 // Permissions mirrors Actor.Can in internal/control/models.go for a human
 // actor. It decides what the page offers; the service decides what happens.

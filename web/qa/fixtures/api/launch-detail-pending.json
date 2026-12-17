@@ -28,7 +28,7 @@
       "mode": "session",
       "mounts": [],
       "notices": [
-        "kernel_verified is false: this enforcement has not been verified on a BPF LSM kernel",
+        "kernel_verified is false for policy plans. See the launch for host observations and independent attestation.",
         "the target does not advertise bpf-lsm; the host fails closed if it cannot enforce the policy"
       ],
       "permissions": {

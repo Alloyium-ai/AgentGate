@@ -287,6 +287,11 @@ func serve(store *control.Store, config *localconfig.Store, record localconfig.R
 	if err = control.CheckWeb(app.Web); err != nil {
 		return err
 	}
+	closeVerifier, err := store.ListenVerifier()
+	if err != nil {
+		return err
+	}
+	defer closeVerifier()
 	server := &http.Server{Addr: record.Settings.Listen, Handler: app.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
 	closed := make(chan os.Signal, 1)
 	signal.Notify(closed, syscall.SIGTERM, syscall.SIGINT)

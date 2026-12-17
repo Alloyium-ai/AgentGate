@@ -48,6 +48,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 import launch_job  # noqa: E402
+from ci_status import status_window  # noqa: E402
 from launch_job import JobError  # noqa: E402
 
 TERMINAL = ('stopped', 'expired', 'failed')
@@ -733,10 +734,11 @@ def run_launch(raw, host, launches, emitter, supervisor_alive, signalled=lambda:
         record.update('running', command=identity, deadline_ns=config['deadline_ns'])
         emitter.emit({'event': 'state', 'state': 'running', 'launch_id': launch['launch_id'],
                       'policy_digest': launch['policy_digest'], 'image_id': launch['image_id']})
-        result = host.execute(config, launch_job.shell_command(launch), target, guard_ok,
-                              lambda: supervisor_alive() and emitter.healthy, logs, should_stop, grace,
-                              {'launch_id': launch['launch_id'], 'spec_digest': launch['spec_digest'],
-                               'mode': launch['mode'], 'lifetime_seconds': launch['lifetime_seconds']})
+        with status_window(host, launch, config['deadline_ns']) as scoped:
+            result = host.execute(config, launch_job.shell_command(scoped), target, guard_ok,
+                                  lambda: supervisor_alive() and emitter.healthy, logs, should_stop, grace,
+                                  {'launch_id': launch['launch_id'], 'spec_digest': launch['spec_digest'],
+                                   'mode': launch['mode'], 'lifetime_seconds': launch['lifetime_seconds']})
     except StopDuringSetup as error:
         stopped_in_setup = True
         setup_error = str(error)

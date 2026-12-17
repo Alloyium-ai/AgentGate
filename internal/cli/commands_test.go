@@ -65,7 +65,7 @@ func samplePlan() control.LaunchPlan {
 			Rules: []hostproto.BrokerRule{{Methods: []string{"POST"}, Path: "/v1/messages", Match: "exact"}}, ExtraHeaders: map[string]string{"anthropic-version": "2023-06-01"},
 			PolicyDigest: samplePolicyDigest(), BaseURL: "http://172.30.7.2:8443/anthropic", ValueFingerprint: "sfp1_" + strings.Repeat("ab", 16)}},
 		Broker:  &control.PlanBroker{Address: "172.30.7.2", Port: 8443, Subnet: "172.30.7.0/29", TargetAddress: "172.30.7.3"},
-		Notices: []string{"the agent reaches its secrets only through the broker at 172.30.7.2:8443; the taskboard TCP endpoint is not allowed in this launch", "kernel_verified is false: this enforcement has not been verified on a BPF LSM kernel"}}
+		Notices: []string{"the agent reaches its secrets only through the broker at 172.30.7.2:8443; the taskboard TCP endpoint is not allowed in this launch", "kernel_verified is false for policy plans. See the launch for host observations and independent attestation."}}
 }
 
 // samplePolicyDigest is the sealed policy of samplePlan's secret.

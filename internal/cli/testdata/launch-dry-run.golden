@@ -33,4 +33,4 @@ Approval: required
 
 Notices
   - the agent reaches its secrets only through the broker at 172.30.7.2:8443; the taskboard TCP endpoint is not allowed in this launch
-  - kernel_verified is false: this enforcement has not been verified on a BPF LSM kernel
+  - kernel_verified is false for policy plans. See the launch for host observations and independent attestation.

@@ -34,6 +34,7 @@ type liveDemoConfig struct {
 	HostKeyID string `json:"host_key_id"`
 	Image     string `json:"image"`
 	Subject   string `json:"subject,omitempty"`
+	CICommit  string `json:"ci_commit_sha256,omitempty"`
 }
 
 func loadLiveDemo(path string) (*liveDemoConfig, error) {
@@ -55,6 +56,14 @@ func loadLiveDemo(path string) (*liveDemoConfig, error) {
 	if e != nil || hostproto.DecodeStrict(raw, &d) != nil || d.TargetID == "" || d.HostKeyID == "" || d.Subject != "" && (!strings.HasPrefix(d.Subject, "oidc:") || len(d.Subject) <= 5) {
 		return nil, invalid
 	}
+	if d.CICommit != "" {
+		if !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(d.CICommit) {
+			return nil, invalid
+		}
+		if _, _, _, e = ValidateLaunchSpec(d.spec("ci")); e != nil {
+			return nil, invalid
+		}
+	}
 	if _, _, _, e = ValidateLaunchSpec(d.spec("lower")); e != nil {
 		return nil, invalid
 	}
@@ -67,12 +76,17 @@ func (d *liveDemoConfig) canRun(op Operation) bool {
 }
 
 func (d *liveDemoConfig) spec(strategy string) []byte {
-	if strategy != "casefold" && strategy != "lower" {
+	name := "demo-agent"
+	command := []string{"python3", "-I", "-B", "-u", "/usr/local/share/agentgate/demo_agent.py", strategy}
+	if strategy == "ci" && d.CICommit != "" {
+		name = "ci-check"
+		command = append(command, d.CICommit)
+	} else if strategy != "casefold" && strategy != "lower" {
 		return nil
 	}
 	raw, _ := json.Marshal(hostproto.LaunchSpec{
-		Version: hostproto.LaunchSpecVersion, Name: "demo-agent", Target: demoTargetName, Mode: "oneshot", LifetimeSeconds: 120,
-		Agent:  hostproto.LaunchAgent{Image: d.Image, Command: []string{"python3", "-I", "-B", "-u", "/usr/local/share/agentgate/demo_agent.py", strategy}, Env: map[string]string{}, Workdir: access.WritableMount},
+		Version: hostproto.LaunchSpecVersion, Name: name, Target: demoTargetName, Mode: "oneshot", LifetimeSeconds: 120,
+		Agent:  hostproto.LaunchAgent{Image: d.Image, Command: command, Env: map[string]string{}, Workdir: access.WritableMount},
 		Access: hostproto.LaunchAccess{Profile: demoProfileName, Version: 1}, Mounts: []hostproto.SpecMount{}, Secrets: []hostproto.SpecSecret{}, Approval: "auto",
 	})
 	return raw
@@ -85,6 +99,9 @@ type liveDemoRun struct {
 
 func (d *liveDemoRun) check(tx *sql.Tx, r resolved) error {
 	target := r.target
+	if d.strategy == "ci" && (r.plan.Target["verifier_key_id"] == "" || d.config.CICommit == "") {
+		return fail(409, "ci_attestation", "A CI check requires the pinned verifier and commit.")
+	}
 	if target.ID != d.config.TargetID || target.HostKeyID != d.config.HostKeyID || !target.Online {
 		return fail(409, "demo_host", "The pinned demo host must be online with its approved key. Check Targets.")
 	}
@@ -118,13 +135,23 @@ func (a *Assistant) demoStrategy(parent context.Context) (string, string) {
 
 var liveCommand = regexp.MustCompile(`(?i)^(?:(?:please|i want to|can you|i would like to) +)?(?:launch|start|run) +(?:a +|the +)?(?:live +)?demo(?: +agent)?(?: +for me)?[.!?]?$|^/live-demo$`)
 
+var ciCommand = regexp.MustCompile(`(?i)^(?:(?:please|can you) +)?(?:(?:check|show|run) +(?:the +)?(?:(?:demo|pinned) +)?(?:pr +)?ci(?: +(?:status|checks?))?|check +(?:the +)?(?:pinned +)?pr +checks|launch +(?:a +)?ci +agent|/ci)[.!?]?$`)
+
+func (s *Server) ciEnabled(op Operation) bool {
+	if s.Assistant == nil || !s.Assistant.live.canRun(op) {
+		return false
+	}
+	d, p := s.Assistant.live, s.Store.verifier
+	return (op.Actor.Can("targets:admin") || d.Subject != "" && op.Actor.Subject == d.Subject) && d.CICommit != "" && p != nil && p.TargetID == d.TargetID && p.HostKeyID == d.HostKeyID
+}
+
 func (s *Server) liveDemo(w http.ResponseWriter, r *http.Request, c call) {
 	deny := func(e error) { s.problem(w, r, e, c.Operation, true) }
 	var input struct {
 		Message string `json:"message"`
 	}
-	if len(c.Body) > 256 || hostproto.DecodeStrict(c.Body, &input) != nil || !liveCommand.MatchString(strings.TrimSpace(input.Message)) {
-		deny(fail(422, "demo_command", "Use the exact command “launch a demo agent”. No other inputs are accepted."))
+	if len(c.Body) > 256 || hostproto.DecodeStrict(c.Body, &input) != nil || (!liveCommand.MatchString(strings.TrimSpace(input.Message)) && !ciCommand.MatchString(strings.TrimSpace(input.Message))) {
+		deny(fail(422, "demo_command", "Use “launch a demo agent” or “check PR CI status” without extra inputs."))
 		return
 	}
 	if s.Assistant == nil || !s.Assistant.live.canRun(c.Operation) {
@@ -139,7 +166,16 @@ func (s *Server) liveDemo(w http.ResponseWriter, r *http.Request, c call) {
 		deny(fail(429, "assistant_busy", "Wait briefly before trying again."))
 		return
 	}
-	strategy, planner := s.Assistant.demoStrategy(r.Context())
+	title, strategy, planner := "Demo agent", "", ""
+	if ciCommand.MatchString(strings.TrimSpace(input.Message)) {
+		if !s.ciEnabled(c.Operation) {
+			deny(fail(403, "ci_disabled", "CI checks require a pinned commit, a verifier and an authorized browser session."))
+			return
+		}
+		title, strategy, planner = "PR check status", "ci", "fixed"
+	} else {
+		strategy, planner = s.Assistant.demoStrategy(r.Context())
+	}
 	if r.Context().Err() != nil {
 		return
 	}
@@ -148,5 +184,5 @@ func (s *Server) liveDemo(w http.ResponseWriter, r *http.Request, c call) {
 		deny(e)
 		return
 	}
-	jsonResponse(w, 200, assistantReply{Engine: "shortcut", Tool: "live_demo", Kind: "result", Title: "Demo agent", Result: result})
+	jsonResponse(w, 200, assistantReply{Engine: "shortcut", Tool: "live_demo", Kind: "result", Title: title, Result: result})
 }

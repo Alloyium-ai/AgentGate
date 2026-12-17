@@ -4937,6 +4937,36 @@
       "path": "internal/hostproto/attestation.go",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "docs/HOST-ATTESTATION.md",
+      "kind": "documentation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "internal/control/attestation_test.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "internal/control/attestation.go",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "poc/ssh-diagnostic/ci_status.py",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "poc/ssh-diagnostic/test_ci_status.py",
+      "kind": "code",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "web/src/host-check.tsx",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }
