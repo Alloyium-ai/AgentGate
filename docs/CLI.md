@@ -25,12 +25,12 @@ stop, audit) is the [POC README quickstart](../poc/ssh-diagnostic/README.md#quic
 ### 1. First-time setup: bring this machine online
 
 On the machine that will run the service and be the first target, with Docker and the deployment files of the
-AgentGate image (`compose.yaml`, `settings.json`, `Caddyfile`), as root:
+AgentGate image (`compose.yaml`, `settings.json`, `Caddyfile`), use the following template. Replace the example image repositories, set `CONTROL_DIGEST` and `BROKER_DIGEST` to the reviewed 64-character hexadecimal values, and check the mount root before running it with elevated privileges.
 
 ```sh
-export AGENTGATE_IMAGE=registry.example/agentgate@sha256:<digest of the CI-built image>
+export AGENTGATE_IMAGE="registry.example/agentgate@sha256:${CONTROL_DIGEST:?set the reviewed control image digest (hex)}"
 sudo -E agentgate up --compose-file /opt/agentgate/deployment/compose.yaml --admin-user ada --target local \
-  --broker-image registry.example/agentgate-broker@sha256:<digest> --mount-root /srv/repos
+  --broker-image "registry.example/agentgate-broker@sha256:${BROKER_DIGEST:?set the reviewed broker image digest (hex)}" --mount-root /srv/repos
 ```
 
 Under `sudo`, `agentgate` keeps its configuration (the admin token, the CA, the host key pin) in root's own
@@ -48,7 +48,7 @@ reason.
 | --- | --- | --- | --- |
 | 1 service | `GET /healthz` at the service URL (default `https://localhost:9443`) | `docker compose run control job-key` to see if the state exists, `control init`, `control first-admin` (password on stdin), `docker compose up -d`, then copies the local TLS front's CA to `~/.config/agentgate/ca-CONTEXT.pem` | no (Docker access) |
 | 2 administrator credentials | the saved context's token is accepted and has `admin` | password sign-in, mints an `admin` API token (default 7 days), saves it as the context | no |
-| 3 target | `GET /targets/NAME` | creates the target or issues a fresh one-time enrollment token, kept only in memory | no |
+| 3 target | `GET /targets/NAME` | creates a missing target or issues a fresh one-time enrollment token for a pending target, kept only in memory. With `--skip-host`, neither action occurs | yes for creation or token issuance through `up` |
 | 4 host agent | `agentgate-hostd status` | writes the token to a mode 0600 file in a private temporary directory, runs `agentgate-hostd install --service-url URL --token-file F [--ca-file CA]` with the broker settings (`--broker-image`, `--broker-egress-network`, `--broker-uid`, `--broker-gid`, `--broker-pool`, `--secret-root`) and `--mount-root` you gave, deletes the file; a host agent already enrolled that lacks those broker settings is installed again without a token (it restarts only when no job is unfinished), and other mount roots are set with `agentgate-hostd mount-roots` | yes |
 | 5 host key approval | the target state, and the `host_key_id` this machine's agent prints (`agentgate-hostd status`, derived from its key file) | with `--approve`: once the service shows the same id, you type its last 8 characters (or the whole id), then `POST /targets/ID/approve-key`; without it: prints the approval command and waits (`--wait-timeout`, default 10 minutes) for an administrator; pins the key in `known-targets.json` | no |
 | 6 provision | the runtime | `agentgate-hostd provision --state-dir DIR` for the appliance runtime; nothing for docker-host; waits for the target to poll | appliance only |
@@ -56,8 +56,10 @@ reason.
 
 If a step fails, `up` names the step, the service's error code and message, and what to do; fix it and run the same
 command again. A step that needs root refuses without it, before minting any one-time token, and prints both the
-`sudo agentgate up ...` line and the manual `agentgate-hostd install` command. `--skip-host` stops after the target
-step and needs no root. `--approve` is honoured only on an interactive terminal, only when the signed-in token is an
+`sudo agentgate up ...` line and the manual `agentgate-hostd install` command. `--skip-host` lets you set up the service and administrator without local host installation or provisioning.
+It leaves a missing target uncreated and a pending target without a new enrollment token. For an existing enrolled
+target the key checks still apply, including waiting for approval if required. Run `agentgate up` without
+`--skip-host` on the intended machine to continue local setup. `--approve` is honoured only on an interactive terminal, only when the signed-in token is an
 administrator's, only after this machine's agent printed a host key id and the service shows the same one, only when
 you confirm that printed id at the prompt, and never with `--yes`. A fingerprint that differs between the host agent and the service stops `up` with exit code 13.
 The broker and mount root flags are checked before anything runs (a digest-pinned image, unprivileged ids, a Docker

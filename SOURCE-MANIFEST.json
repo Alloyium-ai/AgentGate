@@ -1,7 +1,7 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:9ddb029c5a28429c874c9c9a83c4cc6ad7f3feb8b8a3dd96df668df0304a78fa",
-  "source_sha256": "9ddb029c5a28429c874c9c9a83c4cc6ad7f3feb8b8a3dd96df668df0304a78fa",
+  "source_id": "agentgate-community-sha256:09784da3c5a4eee8cc2a5ae8cebbf000343bb8f87e5f06b2019bedbd61b83953",
+  "source_sha256": "09784da3c5a4eee8cc2a5ae8cebbf000343bb8f87e5f06b2019bedbd61b83953",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
@@ -20,6 +20,11 @@
       "path": ".gitignore",
       "bytes": 221,
       "sha256": "e5d057752c94ae386596043a7ae9b38330144f6d78c83fde2e44e753ef26bb5e"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 4215,
+      "sha256": "49faeada6f67491b9850d848364cbf8d5a75c1a61db1555a15a39753a90185eb"
     },
     {
       "path": "bpf/enforce.bpf.c",
@@ -293,8 +298,8 @@
     },
     {
       "path": "COMPONENT-LICENSES.json",
-      "bytes": 119680,
-      "sha256": "839765127c849c13f84928e59fedbdcbda7b133cab92cfea76a849154f1a43d4"
+      "bytes": 119882,
+      "sha256": "69686b1b2a952ba4f1b2a837eeb4e4d9cce5f221e828f7785dc13e3e3711b451"
     },
     {
       "path": "compose.yaml",
@@ -303,8 +308,8 @@
     },
     {
       "path": "CONTRIBUTING.md",
-      "bytes": 1379,
-      "sha256": "d926def20ae602d961b64b9b320e94f1b37a0ebe592ce7480c481855b78139ec"
+      "bytes": 2874,
+      "sha256": "26907e11d183e0342fd2e1b8f725e1ae1c39ba22cab6f19d85b5d960d9bfe17e"
     },
     {
       "path": "DEPENDENCY-LICENSES.json",
@@ -343,8 +348,8 @@
     },
     {
       "path": "Dockerfile",
-      "bytes": 6083,
-      "sha256": "feaa8cdb1ac5e19080d17634cf2c908152790d2a18e103e50e1ef3a9badf5030"
+      "bytes": 6354,
+      "sha256": "f14c7794f9b160749414986189c7086436fcce5f6d532542b84ff16a74a3c97c"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -363,18 +368,18 @@
     },
     {
       "path": "docs/CLI.md",
-      "bytes": 35834,
-      "sha256": "a61f444a9c703f7413443245847591794409e51316dcada8aa1d3f18034bca50"
+      "bytes": 36587,
+      "sha256": "12173054df7f112725a79d855271f460d997357014ffe630eca421813868b5a4"
     },
     {
       "path": "docs/DEVELOPMENT.md",
-      "bytes": 6898,
-      "sha256": "7c3d2e5cf74569674e05f5e7b15e89eed326696b7fcc8591d0f576eb1956a726"
+      "bytes": 7952,
+      "sha256": "2197046cd83d491e3c9712226875b55f9d13b12b52508006c5c8d2faca8f83d1"
     },
     {
       "path": "docs/ENTERPRISE.md",
-      "bytes": 14124,
-      "sha256": "560b07c68c4ecee2e7ef81ab51ee6c8b7cf1a910b9fa0c19eae7eac5656c3152"
+      "bytes": 10560,
+      "sha256": "3c4e157afb022e34d721c335130c6fc42ffe4ce83da9a2673a3be6aa37e34271"
     },
     {
       "path": "docs/HOST-ATTESTATION.md",
@@ -413,8 +418,8 @@
     },
     {
       "path": "docs/PROVISIONING.md",
-      "bytes": 85583,
-      "sha256": "0a7866ed418ab8dc42cbf35c1598fec31ebeaffe869f4f08dd3e18459a0fc265"
+      "bytes": 85585,
+      "sha256": "55bafbe2b263a8b149671a3a65c9e4bc8a3ad3473586a5180f7246e8519a774f"
     },
     {
       "path": "docs/QUALIFICATION.md",
@@ -4403,8 +4408,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 12736,
-      "sha256": "0537a490b3bcc68b5dc0e1bc54405f829a48e4d764373c8736f0e89117f777aa"
+      "bytes": 7961,
+      "sha256": "7a694e7e7f52af13ce6a574dae2ee79169b93bbac631fb78429d1db9cbcd4e4c"
+    },
+    {
+      "path": "SECURITY.md",
+      "bytes": 1698,
+      "sha256": "26b34f40490dd5bef414e9c080bc23f6e4ed2e8276784aba400385d883f1fe09"
     },
     {
       "path": "settings.json",
@@ -5356,7 +5366,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "d4df8faac5e479537ff06fd3f2f7d57c2f06fb668ad98629a6edeebda6f87131"
+      "sha256": "c90a8ea2c2f01615dbbc496abf774a9cfd919f1335cb7c31213bcc1f05d083c5"
     }
   ]
 }

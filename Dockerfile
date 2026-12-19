@@ -26,8 +26,12 @@ RUN go mod download
 
 # Tests create disposable files under /srv and exercise fake host commands.
 # Keep them off the developer's machine and out of the packaged runtime.
-FROM go-deps AS diagnostic-tests
-RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+FROM python@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS diagnostic-tests
+COPY --from=go-deps /usr/local/go /usr/local/go
+COPY --from=go-deps /go/pkg/mod /go/pkg/mod
+ENV PATH=/usr/local/go/bin:$PATH GOMODCACHE=/go/pkg/mod GOPROXY=off GOMAXPROCS=2
+# The stand-in runner intentionally uses a minimal system PATH.
+RUN ln -s /usr/local/bin/python3 /usr/bin/python3 && mkdir -p /srv
 RUN --network=none --mount=type=bind,target=/input \
     cd /input && python3 -B -m unittest discover -s poc/ssh-diagnostic -p 'test_*.py' && \
     python3 -B -m unittest discover -s ssh/tests -p 'test_*.py'

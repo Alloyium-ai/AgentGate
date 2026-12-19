@@ -7,13 +7,15 @@ No fleet account, Redis service, model endpoint or provider credential is requir
 
 ## Verify the source
 
-Use the pinned Node image declared by the Dockerfile. Run the verifier in a container with the source mounted read-only:
+In a Git checkout, use Node 24 and Make. `make verify` checks every tracked path against the source inventory, component licenses, supplier notices and dependency records. After first-party changes, follow the [refresh procedure](../CONTRIBUTING.md#refresh-the-inventory).
+
+For an extracted source archive without Git, run the standalone checks from the archive root.
 
 ```sh
-docker run --rm --network none --read-only --user "$(id -u):$(id -g)" --cap-drop ALL   --security-opt no-new-privileges -v "$PWD:/source:ro" -w /source   node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392   node tools/verify-source.mjs .
+node tools/verify-source.mjs .
+node tools/licenses.mjs .
 ```
 
-Run `node tools/licenses.mjs .` in the same pinned container to verify the exact component map, owned source headers and preserved BPF bytes.
 The verifier checks the public content identifier, listed file sizes and hashes, and generated artifact hashes.
 It rejects linked files and paths outside the source directory. Compare the printed identifier with the independently reviewed release identifier.
 Pass that identifier as the final verifier argument to require an exact match.
@@ -22,10 +24,14 @@ Pass that identifier as the final verifier argument to require an exact match.
 
 `docker build --target web-tests .` runs the web unit tests, build, TypeScript check, dependency audit and two offline browser suites.
 The full policy and provisioning suites use local API fixtures. They perform no workload or provider requests.
-`docker build --target go .` runs the Go race suite with bounded package parallelism and builds both public commands.
-`docker build --target bpf .` compiles the inspection, network, filesystem and process BPF objects without loading them.
+`docker build --target go .` runs the Go race suite with bounded package parallelism and builds the service and the limited inspection node.
+`docker build --target bpf .` compiles five BPF objects for inspection, networking, filesystem access, process control and anonymous execution. It loads none of them.
+`docker build --target diagnostic-tests .` runs both Python suites with the Go validator, Python 3.13 and a read-only source mount. The test step runs offline. Use this target because the diagnostic fixtures expect an isolated system layout and create temporary files under `/srv`.
+`docker build -f ssh/Dockerfile --target test .` runs the Bun ingress and bridge tests. Run `node --test ssh/tests/report-fetch.test.mjs` for the report adapter.
 A source-only export uses `docker build --target runtime .` before inventory generation.
-The published preview already includes its inventory; `docker build .` packages that inventory and retains dependency notices.
+The checked-in preview includes its inventory. Run `docker build --target release .` to package it and retain the dependency notices. This builds a local image without publishing it.
+
+For native checks run `make test` with a private temporary directory under an owned path, a normal 0022 umask and a race-enabled C toolchain. File custody tests reject shared writable ancestors and protected host trees such as `/dev`. If your workstation cannot meet those conditions, use the Go build target above. Do not weaken the custody checks.
 
 ## Local policy lab
 
@@ -62,12 +68,13 @@ The test logs in locally, round-trips both SSH policy versions, invalidates a dr
 
 ## Dependency records
 
-Export the build notices to a fresh local directory, then generate the source dependency inventory:
+Maintainers can export the pinned builders' notices to an empty directory for review.
 
 ```sh
 docker build --target source-notices --output type=local,dest=build-notices .
-docker run --rm --network none --read-only --user "$(id -u):$(id -g)" --cap-drop ALL   --security-opt no-new-privileges -v "$PWD:/source" -w /source   node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392   node tools/sbom.mjs . build-notices/notices/go/downloads.json
 ```
+
+Review `build-notices/notices/go/downloads.json`, `build.txt`, the npm lock and supplier texts. Compare binary membership with `DEPENDENCY-LICENSES.json`. A dependency update needs a freshly reviewed source manifest and matching supplier evidence in a separate staging tree. In that tree, `node tools/sbom.mjs . build-notices/notices/go/downloads.json` checks the source and generates the notices and inventory. It refuses to replace differing existing artifacts. Never delete evidence from your working checkout to make generation succeed.
 
 `SBOM.cdx.json` lists the Go modules used by the default build and test set and all packages in the npm lock file, including optional platform packages.
 It is a source dependency inventory, not a claim about the packages linked into every binary.

@@ -5037,6 +5037,16 @@
       "path": "tools/inventory.mjs",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": "AGENTS.md",
+      "kind": "documentation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "SECURITY.md",
+      "kind": "documentation",
+      "license": "CC-BY-4.0"
     }
   ]
 }
