@@ -1,0 +1,188 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright (c) 2026 Dan Metcalf */
+.policy-workspace {
+  min-width: 0;
+}
+.policy-workspace > .panel,
+.policy-workspace form > fieldset > .panel {
+  margin-bottom: 20px;
+}
+.policy-form-shell {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.policy-workspace textarea {
+  width: 100%;
+  resize: vertical;
+}
+.policy-workspace textarea[spellcheck="false"] {
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.policy-section {
+  border-top: 1px solid var(--border, #dfe5ec);
+  padding: 16px 0;
+}
+.policy-section > summary {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.policy-section > summary > span {
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: none;
+}
+.policy-section > fieldset {
+  margin-top: 16px;
+}
+.policy-field {
+  min-width: 0;
+}
+.policy-constant {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border, #dfe5ec);
+  font-size: 12px;
+}
+.policy-constant small {
+  display: block;
+  flex-basis: 100%;
+}
+.policy-constant strong {
+  overflow-wrap: anywhere;
+}
+.policy-rule {
+  border: 1px solid var(--border, #dfe5ec);
+  border-radius: 10px;
+  margin: 12px 0;
+  padding: 16px;
+}
+.policy-rule fieldset {
+  min-width: 0;
+}
+.policy-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 4px 14px;
+}
+.policy-choices .check-row {
+  margin: 0;
+  padding: 6px;
+}
+.field-error {
+  color: #b6293b;
+}
+.policy-workspace [aria-invalid="true"] {
+  border-color: #b6293b;
+}
+.policy-digest,
+.requested-policy code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.requested-policy p,
+.target-preview p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.requested-policy th,
+.requested-policy td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.target-preview {
+  margin-top: 20px;
+}
+.target-preview summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.policy-workspace pre,
+.target-preview pre,
+.requested-policy + details pre {
+  max-height: 420px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .policy-rule {
+    padding: 10px;
+  }
+  .policy-workspace fieldset {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .policy-workspace .policy-form-shell {
+    padding: 0;
+  }
+  .policy-constant {
+    display: block;
+  }
+  .policy-constant strong {
+    display: block;
+    margin-top: 5px;
+  }
+}
+/* Keep the draft controls and current permission summary in reach as rules grow. */
+.builder-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 33%); align-items: start; gap: 18px; }
+.builder-layout > *, .draft-review > * { min-width: 0; }
+.draft-meta > div { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; }
+.draft-meta label, .draft-save label { margin: 0; }
+.draft-meta textarea { min-height: 40px; display: block; }
+.draft-review { display: grid; gap: 16px; position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow: auto; scrollbar-width: thin; }
+.draft-review .panel { padding: 18px; }
+.draft-save button[type="submit"] { width: 100%; margin-top: 13px; }
+.draft-save .form-note, .builder-help { margin-top: 12px; margin-bottom: 0; }
+.review-status { font-size: 13px; padding: 10px 12px; background: var(--canvas); border-radius: 7px; }
+.builder-help { padding: 12px; font-size: 13px; }
+.policy-section > summary { display: flex; align-items: center; flex-wrap: nowrap; justify-content: flex-start; gap: 12px; }
+.policy-section > summary > span { flex: 1; font-size: 14px; text-transform: capitalize; font-weight: 600; }
+.policy-section > summary > span > small { display: block; margin: 2px 0 0; font-weight: 400; text-transform: none; }
+.policy-section > summary svg { color: #677897; flex-shrink: 0; }
+.policy-section[open] > summary > svg:last-child { transform: rotate(180deg); }
+.policy-section[open] > summary > span, .policy-section[open] > summary > svg { color: var(--accent); }
+.policy-section > fieldset { border: 0; margin: 12px 0 0; padding: 0; }
+.policy-section > fieldset > legend { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.policy-section fieldset { min-width: 0; }
+.policy-section .policy-field fieldset { margin: 8px 0; }
+.policy-rule { background: #f7f9fe; }
+.policy-rule .policy-field { min-width: 0; }
+.policy-choices { grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); }
+.policy-choices .check-row { font-weight: 500; overflow-wrap: anywhere; }
+.policy-field .check-row input { flex-shrink: 0; }
+.draft-review .requested-policy .panel-title { flex-wrap: wrap; }
+.draft-review .requested-policy table { min-width: 0; display: block; }
+.draft-review .requested-policy thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.draft-review .requested-policy tbody, .draft-review .requested-policy tr, .draft-review .requested-policy td { display: block; }
+.draft-review .requested-policy tr { padding: 10px; border-bottom: 1px solid var(--line); }
+.draft-review .requested-policy td { border: 0; padding: 1px; }
+.draft-review .requested-policy td:first-child { font-weight: 650; }
+.reset-note { background: #fff5e8; padding: 12px; margin: 10px 0; }
+.reset-note button { margin: 4px; }
+#draft-issues { max-height: 215px; overflow: auto; }
+#draft-issues ul { padding-left: 18px; }
+@media (max-width: 1110px) {
+  .builder-layout { grid-template-columns: minmax(0,1fr); }
+  .draft-review { position: static; max-height: none; overflow: visible; }
+}
+@media (max-width: 640px) {
+  .draft-meta > div { grid-template-columns: 1fr; }
+  .policy-section > summary { gap: 7px; }
+  .policy-section > summary span small { display: none; }
+  .policy-section > fieldset, .policy-rule > fieldset { padding-inline: 0; border: 0; }
+  .policy-rule { padding: 7px; }
+}
