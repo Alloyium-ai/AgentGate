@@ -1,20 +1,25 @@
 {
   "schema": "agentgate.community.source-preview.v1",
-  "source_id": "agentgate-community-sha256:819fc1c7f45b880a792370e370c3c65c9edc64590ed1f7d32ab1ea9eef0c64d8",
-  "source_sha256": "819fc1c7f45b880a792370e370c3c65c9edc64590ed1f7d32ab1ea9eef0c64d8",
+  "source_id": "agentgate-community-sha256:9ddb029c5a28429c874c9c9a83c4cc6ad7f3feb8b8a3dd96df668df0304a78fa",
+  "source_sha256": "9ddb029c5a28429c874c9c9a83c4cc6ad7f3feb8b8a3dd96df668df0304a78fa",
   "stage": "experimental-source-preview",
   "committed_bytes_verified": true,
   "qualification": "experimental; no complete workload qualification",
   "files": [
     {
       "path": ".dockerignore",
-      "bytes": 187,
-      "sha256": "1f2367709875080606829361b3bbd0e97877429c0a1f1594e9ad001938c4511d"
+      "bytes": 258,
+      "sha256": "394a4932d9cb3b6030158258f04444c67b6e318b54dda9e0388ee99e13b2afa0"
+    },
+    {
+      "path": ".github/workflows/verify.yml",
+      "bytes": 2456,
+      "sha256": "be85267b46a15177e0061052030c9f1a9882125313183a2391eb4c052823ffb1"
     },
     {
       "path": ".gitignore",
-      "bytes": 120,
-      "sha256": "0f201f02ce2e448b6f0042458ecbc4c80b7b00a8131ded4f5656eba8a94b70f9"
+      "bytes": 221,
+      "sha256": "e5d057752c94ae386596043a7ae9b38330144f6d78c83fde2e44e753ef26bb5e"
     },
     {
       "path": "bpf/enforce.bpf.c",
@@ -288,8 +293,8 @@
     },
     {
       "path": "COMPONENT-LICENSES.json",
-      "bytes": 119463,
-      "sha256": "044691f2d1b8e8a5a878c2c9e893ea0e9faf242991de642d3fe1263be973c730"
+      "bytes": 119680,
+      "sha256": "839765127c849c13f84928e59fedbdcbda7b133cab92cfea76a849154f1a43d4"
     },
     {
       "path": "compose.yaml",
@@ -338,8 +343,8 @@
     },
     {
       "path": "Dockerfile",
-      "bytes": 5563,
-      "sha256": "1e6ef7b1dac27ae6b9bd53643d8d56240c179ab49f9386dfce7c36102d99c178"
+      "bytes": 6083,
+      "sha256": "feaa8cdb1ac5e19080d17634cf2c908152790d2a18e103e50e1ef3a9badf5030"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -4153,8 +4158,8 @@
     },
     {
       "path": "Makefile",
-      "bytes": 2734,
-      "sha256": "3506b81b724312c6f9e3f8d3ecce3970f6ad59544dbedf524f67f55339d7a207"
+      "bytes": 2866,
+      "sha256": "37f9cf2476c804fc4f150bfa7659005a3867bfb00f94032ebb9fc070f69b544e"
     },
     {
       "path": "poc/ssh-diagnostic/appliance_build.py",
@@ -4485,6 +4490,11 @@
       "path": "ssh/verify-fail-closed.sh",
       "bytes": 1379,
       "sha256": "03d866ec6f9b80a1f29fa6f202ba4c9203298aa26908a7c2bf8951866415e0d5"
+    },
+    {
+      "path": "tools/inventory.mjs",
+      "bytes": 4786,
+      "sha256": "2442adece09c427b3ceea708cfa2a5148a7e9ed1ebb31d504313c92fad96d482"
     },
     {
       "path": "tools/licenses.mjs",
@@ -5346,7 +5356,7 @@
     {
       "path": "SBOM.cdx.json",
       "bytes": 89534,
-      "sha256": "0c6c08ab8c13155e0ba5825b9027100a5cf45299bce6e4ab8802d6a4bb4d9d22"
+      "sha256": "d4df8faac5e479537ff06fd3f2f7d57c2f06fb668ad98629a6edeebda6f87131"
     }
   ]
 }

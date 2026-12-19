@@ -2,3 +2,13 @@
 # Build outputs (make agentgate, make all); never committed.
 /build/
 __pycache__/
+/build-notices/
+.env
+.env.*
+*.key
+*.pem
+*.token
+*.sqlite
+*.sqlite-*
+/policy.json
+/verify-report.json

@@ -5027,6 +5027,16 @@
       "path": "web/qa/pilot-value.mjs",
       "kind": "code",
       "license": "Apache-2.0"
+    },
+    {
+      "path": ".github/workflows/verify.yml",
+      "kind": "metadata",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "tools/inventory.mjs",
+      "kind": "code",
+      "license": "Apache-2.0"
     }
   ]
 }

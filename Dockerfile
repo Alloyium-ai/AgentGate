@@ -16,13 +16,23 @@ RUN npx playwright install --with-deps chromium
 RUN --network=none --mount=type=bind,source=internal,target=/internal \
     mkdir -p /qa-output && export QA_OUTPUT=/qa-output && npm run test:policy-browser && npm run test:provisioning-browser
 
-FROM golang@sha256:5cf287a799e6b94384bad13d16b14904c531f51ba65792237e122ce42b392f61 AS go
+FROM golang@sha256:5cf287a799e6b94384bad13d16b14904c531f51ba65792237e122ce42b392f61 AS go-deps
 WORKDIR /src
 ENV TMPDIR=/src/build-tmp
 ENV GOMAXPROCS=2
 RUN mkdir -p "$TMPDIR"
 COPY go.mod go.sum ./
 RUN go mod download
+
+# Tests create disposable files under /srv and exercise fake host commands.
+# Keep them off the developer's machine and out of the packaged runtime.
+FROM go-deps AS diagnostic-tests
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+RUN --network=none --mount=type=bind,target=/input \
+    cd /input && python3 -B -m unittest discover -s poc/ssh-diagnostic -p 'test_*.py' && \
+    python3 -B -m unittest discover -s ssh/tests -p 'test_*.py'
+
+FROM go-deps AS go
 # Keep the same layout as the checkout for Go tests that verify shipped
 # configuration, Python parity, kernel sources and browser fixtures.
 RUN --mount=type=bind,target=/input \

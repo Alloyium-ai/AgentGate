@@ -1,0 +1,75 @@
+name: Verify
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Source and Community browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Verify tracked files, notices and dependency inventory
+        run: make verify
+      - name: Build and check the CLI, daemon, broker and service
+        run: |
+          go mod download
+          go mod verify
+          make -j2 agentgate build/browser-issuer
+          (cd build && sha256sum --check SHA256SUMS)
+          AGENTGATE_IMAGE=agentgate-local:ci docker compose -f compose.yaml -f deploy/compose.build.yaml config -q
+      - name: Exercise local HTTPS, SQLite, OIDC and browser flows
+        run: |
+          npm --prefix web ci --ignore-scripts --no-audit --no-fund
+          npm --prefix web run build
+          export QA_OUTPUT="$(mktemp -d)" QA_CHROMIUM="$(command -v google-chrome)"
+          npm --prefix web run test:community-browser
+          node web/qa/pilot-value.mjs
+          node --test ssh/tests/report-fetch.test.mjs
+
+  images:
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: release
+            dockerfile: Dockerfile
+          - target: diagnostic-tests
+            dockerfile: Dockerfile
+          - target: test
+            dockerfile: ssh/Dockerfile
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Run isolated build checks without publishing
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          export DOCKER_CONFIG="$(mktemp -d)"
+          docker build -f "$DOCKERFILE" --target "$TARGET" --build-arg SOURCE_REVISION="$GITHUB_SHA" .

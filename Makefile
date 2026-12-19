@@ -1,5 +1,11 @@
-.PHONY: all test agentgate policy-lab FORCE
+.PHONY: all test agentgate policy-lab verify refresh-inventory FORCE
 all: build/community build/agentgate-node build/enforce.bpf.o
+
+verify:
+	node tools/inventory.mjs
+
+refresh-inventory:
+	node tools/inventory.mjs --write
 
 # Local evaluation only. Keep its assets separate from web/dist.
 policy-lab:
@@ -40,7 +46,7 @@ build/enforce.bpf.o:
 	mkdir -p build
 	clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -c bpf/enforce.bpf.c -o $@
 test:
-	go test -race ./...
+	go test -race -timeout 20m -p 2 ./...
 
 # Fixed diagnostic artifacts. This target does not load BPF or grant admission.
 build/pilot-network-diagnostic:

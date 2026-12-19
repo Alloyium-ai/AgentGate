@@ -12,3 +12,8 @@ web/qa-output
 **/*.pem
 .env
 .env.*
+build-notices
+**/*.sqlite
+**/*.sqlite-*
+policy.json
+verify-report.json
