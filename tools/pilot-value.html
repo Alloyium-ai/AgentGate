@@ -1,0 +1,616 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026 Dan Metcalf -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AgentGate · Pilot economics</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --blue: #2655d8;
+        --teal: #10745e;
+        --muted: #52637b;
+        --ink: #16223a;
+        --line: #dfe5ef;
+        --red: #a43033;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: #f6f8fc;
+        font:
+          15px/1.5 Inter,
+          system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        background: white;
+      }
+      header > div,
+      main {
+        width: min(1100px, 93%);
+        margin: auto;
+      }
+      header > div,
+      .actions,
+      .row,
+      .logo,
+      .stat {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      header > div {
+        min-height: 68px;
+      }
+      .logo {
+        font-size: 19px;
+        font-weight: 740;
+        letter-spacing: -0.8px;
+      }
+      .badge {
+        font-size: 13px;
+        color: var(--teal);
+        font-weight: 600;
+      }
+      main {
+        padding: 32px 0;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(26px, 3vw, 36px);
+        letter-spacing: -1.2px;
+        line-height: 1.2;
+      }
+      h2 {
+        font-size: 19px;
+        letter-spacing: -0.45px;
+      }
+      .actions {
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .actions div {
+        display: flex;
+        gap: 8px;
+      }
+      button {
+        border-radius: 8px;
+        font: inherit;
+        font-weight: 600;
+        background: white;
+        color: var(--ink);
+        padding: 8px 14px;
+        border: 1px solid #cbd4e5;
+        cursor: pointer;
+      }
+      button:last-child {
+        background: var(--blue);
+        color: white;
+        border-color: var(--blue);
+      }
+      button:hover {
+        filter: brightness(0.95);
+      }
+      button:focus-visible,
+      input:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #628aff;
+        outline-offset: 2px;
+      }
+      main > p,
+      small,
+      .note,
+      details {
+        color: var(--muted);
+      }
+      main > p {
+        max-width: 800px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 22px;
+        margin: 24px 0 18px;
+      }
+      form,
+      section,
+      details {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 23px 26px;
+      }
+      fieldset {
+        padding: 0;
+        margin: 15px 0 0;
+        min-width: 0;
+        border: none;
+      }
+      fieldset + fieldset {
+        border-top: 1px solid var(--line);
+        padding-top: 12px;
+      }
+      legend {
+        font-size: 12px;
+        font-weight: 710;
+        letter-spacing: 0.9px;
+        text-transform: uppercase;
+        color: var(--blue);
+        padding: 0;
+      }
+      fieldset + fieldset legend {
+        padding: 0 8px 0 0;
+      }
+      .row {
+        margin: 8px 0;
+        gap: 15px;
+      }
+      label {
+        font-size: 14px;
+        font-weight: 540;
+      }
+      label small {
+        display: block;
+        font-weight: 400;
+        font-size: 12px;
+      }
+      input {
+        height: 38px;
+        width: 118px;
+        padding: 5px 8px;
+        border: 1px solid #bfcadb;
+        border-radius: 7px;
+        background: #fbfcff;
+        color: inherit;
+        font: inherit;
+        text-align: right;
+      }
+      input:invalid {
+        border-color: var(--red);
+      }
+      .note {
+        margin-top: 16px;
+        font-size: 13px;
+      }
+      .hero {
+        border-bottom: 1px solid var(--line);
+        padding: 13px 0 21px;
+      }
+      .hero span {
+        display: block;
+        font-size: clamp(31px, 4vw, 46px);
+        font-weight: 720;
+        letter-spacing: -1.5px;
+        overflow-wrap: anywhere;
+        color: var(--teal);
+      }
+      .hero small {
+        font-size: 14px;
+      }
+      .hero span.loss,
+      .loss,
+      #warning {
+        color: var(--red);
+      }
+      #warning {
+        margin-top: 14px;
+      }
+      .stat {
+        font-size: 14px;
+        margin: 14px 0 6px;
+      }
+      .stat b {
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+      .track {
+        height: 9px;
+        background: #eff3fa;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .bar {
+        height: 100%;
+        width: 0;
+        background: var(--teal);
+        border-radius: 4px;
+      }
+      #costBar {
+        background: var(--blue);
+      }
+      .rule {
+        border-top: 1px solid var(--line);
+        margin-top: 21px;
+        padding-top: 4px;
+      }
+      #threshold {
+        font-size: 14px;
+        background: #edf2ff;
+        border-radius: 9px;
+        padding: 13px;
+        color: #22407f;
+        margin-top: 16px;
+      }
+      table {
+        width: 100%;
+        font-size: 14px;
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        padding: 6px 0;
+        border-bottom: 1px solid var(--line);
+        text-align: right;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 12px;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      td {
+        overflow-wrap: anywhere;
+      }
+      caption {
+        text-align: left;
+        font-weight: 650;
+        margin: 20px 0 6px;
+      }
+      summary {
+        font-size: 15px;
+        font-weight: 620;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      details {
+        padding: 16px 24px;
+        font-size: 14px;
+      }
+      details p {
+        margin: 12px 0;
+      }
+      @media (max-width: 850px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .actions {
+          gap: 14px;
+        }
+        section,
+        form {
+          padding: 18px;
+        }
+      }
+      @media (max-width: 500px) {
+        main {
+          padding: 20px 0;
+        }
+        .grid {
+          gap: 14px;
+        }
+        input {
+          width: 92px;
+          font-size: 16px;
+        }
+        .stat,
+        table {
+          font-size: 13px;
+        }
+        .row {
+          gap: 7px;
+        }
+        .badge {
+          font-size: 12px;
+        }
+        .logo {
+          font-size: 17px;
+        }
+        table {
+          table-layout: fixed;
+        }
+      }
+      @media print {
+        body {
+          background: white;
+          font-size: 12px;
+        }
+        header > div {
+          min-height: 40px;
+        }
+        main {
+          padding: 12px 0;
+        }
+        .grid {
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
+          margin: 12px 0;
+        }
+        .actions div,
+        details {
+          display: none;
+        }
+        input {
+          width: 70px;
+          padding: 2px;
+          height: 24px;
+          border: none;
+        }
+        .stat,
+        label,
+        table,
+        .note,
+        #threshold,
+        .hero small {
+          font-size: 11px;
+        }
+        form,
+        section {
+          padding: 12px;
+        }
+        .hero span {
+          font-size: 24px;
+        }
+        .track {
+          print-color-adjust: exact;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="logo">
+          <svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true">
+            <path d="M14 1 27 6v9q0 9-13 16Q1 24 1 15V6Z" fill="#2655d8" />
+            <path
+              d="M9 21V12l5-3 5 3v9M14 15v4"
+              fill="none"
+              stroke="white"
+              stroke-linecap="round"
+              stroke-width="2.4"
+            />
+          </svg>
+          AgentGate
+        </div>
+        <span class="badge">Offline worksheet</span>
+      </div>
+    </header>
+    <main>
+      <div class="actions">
+        <h1>Is the pilot worth expanding?</h1>
+        <div>
+          <button id="reset" type="button">Reset example</button
+          ><button id="print" type="button">Print results</button>
+        </div>
+      </div>
+      <p>
+        Compare the value of engineering time recovered with the cost of running AgentGate privately. Replace
+        the fictional example with your own measurements. All amounts are in USD.
+      </p>
+      <noscript>This worksheet requires JavaScript to recalculate. It makes no network requests.</noscript>
+      <div class="grid">
+        <form id="pilot" autocomplete="off">
+          <h2>Monthly measurements</h2>
+          <fieldset>
+            <legend>Workload</legend>
+            <div class="row">
+              <label for="runs"
+                >Runs using the approved workflow<small
+                  >Count only runs that replace manual work.</small
+                ></label
+              ><input id="runs" type="number" min="0" max="10000000" value="600" required />
+            </div>
+            <div class="row">
+              <label for="before">Hands-on minutes per run before</label
+              ><input id="before" type="number" min="0" max="10000" step="any" value="5" required />
+            </div>
+            <div class="row">
+              <label for="after"
+                >Hands-on minutes per run after<small>Include exceptions, retries and reviews.</small></label
+              ><input id="after" type="number" min="0" max="10000" step="any" value="2" required />
+            </div>
+            <div class="row">
+              <label for="audit"
+                >Other audit hours saved<small>Exclude time already counted per run.</small></label
+              ><input id="audit" type="number" min="-10000" max="10000" step="any" value="6" required />
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Operations</legend>
+            <div class="row">
+              <label for="rate">Loaded labor cost per hour</label
+              ><input id="rate" type="number" min="0" max="10000" step="any" value="100" required />
+            </div>
+            <div class="row">
+              <label for="ops">Hours to operate the installation</label
+              ><input id="ops" type="number" min="0" max="10000" step="any" value="4" required />
+            </div>
+            <div class="row">
+              <label for="infra">Extra infrastructure and model spend</label
+              ><input id="infra" type="number" min="0" max="10000000" step="any" value="200" required />
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Commercial terms</legend>
+            <div class="row">
+              <label for="rollout"
+                >One-time setup cost<small>Include internal setup and uncredited pilot fees.</small></label
+              ><input id="rollout" type="number" min="0" max="100000000" step="any" value="2400" required />
+            </div>
+            <div class="row">
+              <label for="fee"
+                >Proposed annual subscription<small>Leave at zero to estimate the budget first.</small></label
+              ><input id="fee" type="number" min="0" max="100000000" step="any" value="0" required />
+            </div>
+          </fieldset>
+        </form>
+        <section aria-live="polite" aria-atomic="true">
+          <h2>First-year result</h2>
+          <p id="warning" role="alert" hidden>
+            Check the highlighted inputs. Enter a valid number in each field and whole runs only.
+          </p>
+          <div id="result" hidden>
+            <div class="hero"><span id="net"></span><small id="summary"></small></div>
+            <div class="stat"><span>Value of time saved</span><b id="value"></b></div>
+            <div class="track" aria-hidden="true"><div class="bar" id="valueBar"></div></div>
+            <div class="stat"><span>Operating costs, setup and fee</span><b id="cost"></b></div>
+            <div class="track" aria-hidden="true"><div class="bar" id="costBar"></div></div>
+            <div class="rule">
+              <div class="stat"><span>Net hours saved per month</span><b id="hours"></b></div>
+              <div class="stat"><span>Break-even annual fee in year one</span><b id="ceiling"></b></div>
+              <div class="stat"><span>Annual value after setup year</span><b id="renew"></b></div>
+            </div>
+            <p id="threshold"></p>
+            <table>
+              <caption>
+                What if adoption changes?
+              </caption>
+              <thead>
+                <tr>
+                  <th>Monthly runs</th>
+                  <th>Year-one net</th>
+                  <th>Break-even fee</th>
+                </tr>
+              </thead>
+              <tbody id="scenarios"></tbody>
+            </table>
+            <p class="note">
+              Labor value estimates recovered capacity. Actual cash savings depend on how the team uses that
+              time. A break-even fee leaves no first-year surplus for the buyer.
+            </p>
+          </div>
+        </section>
+      </div>
+      <details>
+        <summary>How to measure the pilot and read the results</summary>
+        <p>
+          Compare similar runs of the same workflow with and without AgentGate. Time active reviews and
+          evidence collection separately from queue delays. Include failed runs. Use a representative month
+          and account for unusually busy audit periods.
+        </p>
+        <p>
+          Monthly hours recovered equal runs × (minutes before − minutes after) ÷ 60, plus audit hours saved,
+          minus operating hours. The first-year break-even fee equals 12 × (monthly hours recovered × hourly
+          cost − monthly infrastructure and model spend) − setup. A negative budget means even a free
+          installation would cost more than the time saved.
+        </p>
+        <p>
+          The scenarios vary only volume. Audit savings and operating costs stay fixed. Update these
+          assumptions if higher volume needs more capacity. The worksheet gives no monetary value to risk
+          reduction. Review approval quality, missing evidence and cleanup separately before expanding.
+        </p>
+        <p>
+          This file runs in your browser without network requests or application storage. The printout
+          contains your figures. Treat it as private.
+        </p>
+      </details>
+    </main>
+    <script>
+      "use strict";
+      const el = (id) => document.getElementById(id);
+      const usd = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0,
+      });
+      const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+      const money = (x) => usd.format(Math.abs(x) < 0.005 ? 0 : x);
+      const text = (id, value) => {
+        el(id).textContent = value;
+      };
+      const signed = (node, x) => {
+        node.textContent = money(x);
+        node.classList.toggle("loss", x < -0.005);
+      };
+      const budget = (ceiling) => (ceiling < -0.005 ? "No surplus" : money(ceiling));
+      function compute() {
+        const valid = el("pilot").checkValidity();
+        el("warning").hidden = valid;
+        el("result").hidden = !valid;
+        if (!valid) return;
+        const { runs, before, after, audit, rate, ops, infra, rollout, fee } = Object.fromEntries(
+          Array.from(el("pilot").querySelectorAll("input"), (i) => [i.id, i.valueAsNumber]),
+        );
+        const hoursPerRun = (before - after) / 60;
+        const operating = 12 * (ops * rate + infra);
+        const cost = operating + rollout + fee;
+        const saved = (n) => 12 * (hoursPerRun * n + audit) * rate;
+        const value = saved(runs);
+        const ceiling = value - operating - rollout;
+        const net = ceiling - fee;
+        signed(el("net"), net);
+        text(
+          "summary",
+          fee === 0 ? "Net value before a subscription fee" : "Net value including the proposed subscription",
+        );
+        signed(el("value"), value);
+        text("cost", money(cost));
+        const span = Math.max(1, cost, value);
+        el("valueBar").style.width = Math.max(0, value / span) * 100 + "%";
+        el("costBar").style.width = (cost / span) * 100 + "%";
+        text("hours", number.format(hoursPerRun * runs + audit - ops));
+        text("ceiling", budget(ceiling));
+        signed(el("renew"), net + rollout);
+
+        const perRun = 12 * hoursPerRun * rate;
+        const gap = cost - saved(0);
+        let explanation;
+        if (perRun < 0) {
+          explanation =
+            "Each additional run uses more staff time. Check which steps got slower before increasing volume.";
+        } else if (gap <= 0) {
+          explanation =
+            "Audit savings alone cover the stated year-one costs. Verify that these savings hold at low volume.";
+        } else if (perRun === 0) {
+          explanation = "More runs cannot close the gap. Each run currently saves zero labor cost.";
+        } else {
+          const threshold = Math.max(1, Math.ceil(gap / perRun - 1e-9));
+          explanation =
+            "To cover first-year costs, average at least " +
+            number.format(threshold) +
+            " " +
+            (threshold === 1 ? "run" : "runs") +
+            " per month at the measured time saving.";
+        }
+        text("threshold", explanation);
+        el("scenarios").replaceChildren();
+        for (const n of new Set([Math.floor(runs / 2), runs, Math.ceil(1.5 * runs)])) {
+          const row = el("scenarios").insertRow();
+          const available = saved(n) - operating - rollout;
+          row.insertCell().textContent = number.format(n) + (n === runs ? " · current" : "");
+          signed(row.insertCell(), available - fee);
+          row.insertCell().textContent = budget(available);
+        }
+      }
+      el("pilot").addEventListener("input", compute);
+      el("pilot").addEventListener("submit", (e) => e.preventDefault());
+      el("reset").addEventListener("click", () => {
+        el("pilot").reset();
+        compute();
+      });
+      el("print").addEventListener("click", () => window.print());
+      window.addEventListener("pageshow", compute);
+      compute();
+    </script>
+  </body>
+</html>

@@ -61,7 +61,9 @@ const server = createServer(async (request, response) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({ headless: true });
+// QA_CHROMIUM points at a preinstalled browser when the pinned Playwright
+// build is not downloaded (for example /opt/pw-browsers in the build sandbox).
+const browser = await chromium.launch({ headless: true, executablePath: process.env.QA_CHROMIUM || undefined });
 const errors = [];
 const requests = [];
 let roles = ["admin"];
@@ -194,7 +196,7 @@ try {
     .getByRole("heading", { name: "Full policy builder", exact: true })
     .waitFor();
   await page
-    .getByText("No rule. No allowance.", { exact: true })
+    .getByText("No rules defined.", { exact: true })
     .first()
     .waitFor();
   assert.equal(
@@ -222,7 +224,7 @@ try {
     .fill("reviewed-baseline");
   const files = page.locator('details.policy-section[data-section="files"]');
   await files
-    .getByRole("button", { name: "Add rules item", exact: true })
+    .getByRole("button", { name: "Add rule", exact: true })
     .click();
   assert.equal(
     await page
@@ -327,6 +329,7 @@ try {
   await page
     .getByRole("cell", { name: "exact: /work/input", exact: true })
     .waitFor();
+  await page.getByRole("button", {name:"JSON / YAML", exact:true}).click();
   const advanced = page.getByLabel("Full policy source", { exact: true });
   const modified = JSON.parse(await advanced.inputValue());
   modified.unknown = true;

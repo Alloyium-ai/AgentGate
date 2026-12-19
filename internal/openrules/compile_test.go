@@ -12,17 +12,17 @@ import (
 
 func TestCompiledComponentMatchesPolicyPrecedence(t *testing.T) {
 	rules := []policy.FileRule{
-		{ID: "root", Selector: policy.Selector{"subtree", "/"}, Operations: []string{"read"}, Effect: "deny"},
-		{ID: "work", Selector: policy.Selector{"subtree", "/work"}, Operations: []string{"read", "write"}, Effect: "allow"},
-		{ID: "secret", Selector: policy.Selector{"exact", "/work/secret"}, Operations: []string{"read"}, Effect: "deny"},
-		{ID: "equal", Selector: policy.Selector{"subtree", "/work/secret"}, Operations: []string{"read"}, Effect: "allow"},
-		{ID: "own", Selector: policy.Selector{"exact", "/other/own"}, Operations: []string{"read"}, Effect: "allow"},
+		{ID: "root", Selector: policy.Selector{Kind: "subtree", Path: "/"}, Operations: []string{"read"}, Effect: "deny"},
+		{ID: "work", Selector: policy.Selector{Kind: "subtree", Path: "/work"}, Operations: []string{"read", "write"}, Effect: "allow"},
+		{ID: "secret", Selector: policy.Selector{Kind: "exact", Path: "/work/secret"}, Operations: []string{"read"}, Effect: "deny"},
+		{ID: "equal", Selector: policy.Selector{Kind: "subtree", Path: "/work/secret"}, Operations: []string{"read"}, Effect: "allow"},
+		{ID: "own", Selector: policy.Selector{Kind: "exact", Path: "/other/own"}, Operations: []string{"read"}, Effect: "allow"},
 	}
 	plan, err := Compile(rules, 42, 3, 1000000)
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := policy.Files{Defaults: policy.FileDefaults{"deny", "deny"}, Rules: rules}
+	files := policy.Files{Defaults: policy.FileDefaults{Read: "deny", Write: "deny"}, Rules: rules}
 	for _, path := range []string{"/", "/work", "/work/file", "/work/secret", "/work/secret/child", "/workspace/file", "/other/own", "/other/no", "/work/../other", "relative"} {
 		for _, operation := range []string{"read", "write", "create"} {
 			if got, want := plan.Effect(path, operation), policy.FileEffect(files, path, operation); got != want {
@@ -53,7 +53,7 @@ func TestComponentRejectsUnsupportedOperationsAndKeepsEmptyDeny(t *testing.T) {
 	if err != nil || plan.Effect("/any", "read") != "deny" {
 		t.Fatal("empty component permissions granted access")
 	}
-	rule := policy.FileRule{ID: "unsupported", Selector: policy.Selector{"subtree", "/work"}, Operations: []string{"rename"}, Effect: "allow"}
+	rule := policy.FileRule{ID: "unsupported", Selector: policy.Selector{Kind: "subtree", Path: "/work"}, Operations: []string{"rename"}, Effect: "allow"}
 	if _, err = Compile([]policy.FileRule{rule}, 42, 1, 100); err == nil {
 		t.Fatal("a file-open component silently ignored rename")
 	}

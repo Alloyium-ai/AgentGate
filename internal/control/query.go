@@ -137,6 +137,13 @@ func (s *Store) Requests(f Filter, a Actor) (Page[PolicyRequest], error) {
 	if err != nil {
 		return Page[PolicyRequest]{}, err
 	}
+	if version := f.Values.Get("version"); version != "" {
+		if len(version) > 200 {
+			return Page[PolicyRequest]{}, fail(422, "invalid_filter", "A filter exceeds its limit.")
+		}
+		where += " AND (requested_version=? OR approved_version=?)"
+		args = append(args, version, version)
+	}
 	if a.Kind == "agent" {
 		where += " AND agent_id=?"
 		args = append(args, a.Subject)
@@ -201,12 +208,20 @@ func (s *Store) Runs(f Filter, a Actor) (Page[Run], error) {
 	return finishPage(items, ids, f.Limit), rows.Err()
 }
 func (s *Store) Audit(f Filter) (Page[AuditEntry], error) {
+ return s.auditPage(f,false)
+}
+
+// The ordinary audit cursor walks forward. Chat shows a bounded snapshot of
+// the newest matching events without issuing a forward cursor.
+func (s *Store) auditPage(f Filter, recent bool) (Page[AuditEntry],error) {
 	where, args, err := queryParts(f, map[string]string{"actor": "actor", "resource": "resource", "run": "run", "action": "action", "result": "result", "version": "version"})
 	if err != nil {
 		return Page[AuditEntry]{}, err
 	}
 	args = append(args, f.Limit+1)
-	rows, err := s.DB.Query("SELECT * FROM audit WHERE "+where+" ORDER BY id LIMIT ?", args...)
+	order:=" ORDER BY id LIMIT ?"
+ if recent{order=" ORDER BY id DESC LIMIT ?"}
+ rows, err := s.DB.Query("SELECT * FROM audit WHERE "+where+order, args...)
 	if err != nil {
 		return Page[AuditEntry]{}, err
 	}
@@ -224,7 +239,9 @@ func (s *Store) Audit(f Filter) (Page[AuditEntry], error) {
 		items = append(items, v)
 		ids = append(ids, v.ID)
 	}
-	return finishPage(items, ids, f.Limit), rows.Err()
+	page:=finishPage(items, ids, f.Limit)
+ if recent {page.Next=""}
+ return page, rows.Err()
 }
 func (s *Store) Services(f Filter) (Page[Service], error) {
 	rows, err := s.DB.Query("SELECT rowid,* FROM services WHERE rowid>? ORDER BY rowid LIMIT ?", f.Cursor, f.Limit+1)

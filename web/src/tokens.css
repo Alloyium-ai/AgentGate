@@ -5,11 +5,13 @@
   --font:
     Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
-  --canvas: #f6f8f2;
-  --text: #213c30;
-  --muted: #566d5d;
-  --green: #245f46;
-  --line: #dfe7da;
-  --red: #9b4d3c;
-  --shadow: 0 3px 10px #223b271f;
+  --canvas: #f6f8fc;
+  --text: #16223a;
+  --muted: #586982;
+  --accent: #2655d8;
+  --line: #dfe5ef;
+  --red: #b23638;
+  --shadow: 0 2px 4px #23366506, 0 1px 2px #23366505;
+  --tint: #edf2ff;
+  --teal: #10745e;
 }

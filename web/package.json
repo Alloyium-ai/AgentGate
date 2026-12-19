@@ -5,8 +5,12 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "typecheck": "tsc -p .",
     "test:policy": "node --test qa/policy-schema.node.mjs",
-    "test:policy-browser": "node qa/policy-workspace.mjs"
+    "test:unit": "node --test qa/policy-schema.node.mjs qa/provisioning.node.mjs qa/secretseal.node.mjs",
+    "test:community-browser": "node qa/community.mjs",
+    "test:policy-browser": "node qa/policy-workspace.mjs",
+    "test:provisioning-browser": "node qa/provisioning.mjs"
   },
   "dependencies": {
     "lucide-react": "0.468.0",
@@ -18,7 +22,7 @@
     "@types/react-dom": "18.3.5",
     "playwright": "1.64.0",
     "typescript": "5.7.3",
-    "vite": "6.4.4"
+    "vite": "6.4.6"
   },
   "license": "Apache-2.0"
 }

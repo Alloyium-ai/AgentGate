@@ -23,8 +23,8 @@ import (
 func documentFixture() policy.Document {
 	templates := []string{}
 	extensions := map[string]json.RawMessage{}
-	d := policy.Document{SchemaVersion: policy.Version, Profile: policy.KernelProfile, Defaults: &policy.Defaults{"deny", "deny", "deny"}, RuntimeTemplates: &templates, Extensions: &extensions,
-		Files: &policy.Files{Defaults: policy.FileDefaults{"deny", "deny"}, Rules: []policy.FileRule{}, ResourceUse: "recheck-and-terminate"}, Programs: &policy.Programs{Default: "deny", Rules: []policy.ProgramRule{}}, Network: &policy.Network{Default: "deny", Rules: []policy.NetworkRule{}, DNS: policy.DNS{"trusted-forwarder.v1", "validate-chain", "remove-expired-authorization"}}, Sockets: &policy.SocketPolicy{Default: "deny", Rules: []policy.SocketRule{}}, Identity: &policy.Identity{"local-enrollment", true, true, true, true, "job-cgroup", "inherit"}, Runtime: &policy.Runtime{Profile: "managed-unprivileged.v1", UID: 65534, GID: 65534, SupplementaryGroups: []int{}, Capabilities: []string{}, NoNewPrivileges: true, Seccomp: policy.Seccomp{"explicit-allowlist-notify.v2", "x86_64", "deny", []string{}}}, Lifecycle: &policy.Lifecycle{"baseline", 20, "restore-baseline", "terminate-job", "pinned-generation-reconcile"}, Evidence: &policy.Evidence{"node-chain-authority-batch.v1", 0, 500, 5}}
+	d := policy.Document{SchemaVersion: policy.Version, Profile: policy.KernelProfile, Defaults: &policy.Defaults{RegisteredOperations: "deny", UnmatchedResources: "deny", MissingManagedPolicy: "deny"}, RuntimeTemplates: &templates, Extensions: &extensions,
+		Files: &policy.Files{Defaults: policy.FileDefaults{Read: "deny", Write: "deny"}, Rules: []policy.FileRule{}, ResourceUse: "recheck-and-terminate"}, Programs: &policy.Programs{Default: "deny", Rules: []policy.ProgramRule{}}, Network: &policy.Network{Default: "deny", Rules: []policy.NetworkRule{}, DNS: policy.DNS{ResolverProfile: "trusted-forwarder.v1", CNAME: "validate-chain", Expiry: "remove-expired-authorization"}}, Sockets: &policy.SocketPolicy{Default: "deny", Rules: []policy.SocketRule{}}, Identity: &policy.Identity{TrustSource: "local-enrollment", ProofOfPossession: true, JobBinding: true, NodeBinding: true, BootBinding: true, ProcessDomain: "job-cgroup", Descendants: "inherit"}, Runtime: &policy.Runtime{Profile: "managed-unprivileged.v1", UID: 65534, GID: 65534, SupplementaryGroups: []int{}, Capabilities: []string{}, NoNewPrivileges: true, Seccomp: policy.Seccomp{Profile: "explicit-allowlist-notify.v2", Architecture: "x86_64", Default: "deny", AllowSyscalls: []string{}}}, Lifecycle: &policy.Lifecycle{BaselineVersion: "baseline", DurationSeconds: 20, Release: "restore-baseline", Revoke: "terminate-job", Recovery: "pinned-generation-reconcile"}, Evidence: &policy.Evidence{Profile: "node-chain-authority-batch.v1", MaxReportedLoss: 0, BatchEvents: 500, BatchSeconds: 5}}
 	d.RequiredCapabilities, _ = policy.Requirements(d)
 	return d
 }
@@ -173,7 +173,9 @@ func (f *fixture) fill(t *testing.T) {
 		}
 	}
 }
-func terminal() Terminal { return Terminal{"completed", 0, true, true, strings.Repeat("4", 64), true} }
+func terminal() Terminal {
+	return Terminal{State: "completed", ExitCode: 0, Empty: true, RightsRemoved: true, OutputDigest: strings.Repeat("4", 64), CountersAvailable: true}
+}
 func (f *fixture) seal(t *testing.T) {
 	t.Helper()
 	if _, err := f.w.Seal(context.Background(), terminal(), signer{f.node}); err != nil {

@@ -6,9 +6,6 @@ import {
   ArrowUpRight,
   Plus,
   ShieldCheck,
-  Clock,
-  FileCheck2,
-  Activity,
   ChevronRight,
   ArrowLeft,
   Check,
@@ -44,7 +41,7 @@ import {
   Pager,
   SectionTitle,
 } from "./components";
-import { PolicyProfile, PolicyWorkflow } from "./policy-profile";
+import { PolicySwitcher, PolicyNotice } from "./policy-profile";
 import { CustomerPolicyEditor } from "./policy-editor";
 import { RequestedPolicy, TargetPreview, usePolicyDocument } from "./policy-workspace";
 import { PolicyDocument } from "./policy-schema";
@@ -86,126 +83,6 @@ function usePaging(scope = "") {
     reset: () => setPage({ scope, stack: [""] }),
   };
 }
-export function Overview({
-  epoch,
-  navigate,
-}: {
-  epoch: number;
-  navigate: (path: string) => void;
-}) {
-  const { data, error, loading } = useData<Record<string, any>>(
-    "overview",
-    epoch,
-  );
-  if (loading) return <Loading />;
-  return (
-    <>
-      <SectionTitle
-        eyebrow="CONTROL CENTER"
-        title="Keep intent and execution in view."
-        text="Review policy decisions, follow worker runs, and inspect the evidence behind them."
-      />
-      {Boolean(error) && <ErrorBox error={error} />}
-      <div className="stats">
-        {[
-          {
-            name: "Policy families",
-            field: "policies",
-            icon: ShieldCheck,
-            to: "policies",
-          },
-          {
-            name: "Awaiting a decision",
-            field: "pending_requests",
-            icon: Clock,
-            to: "requests",
-          },
-          { name: "Recorded runs", field: "runs", icon: Activity, to: "runs" },
-          {
-            name: "Evidence needs review",
-            field: "incomplete_runs",
-            icon: FileCheck2,
-            to: "runs",
-          },
-        ].map(({ name, field, icon: Icon, to }) => (
-          <button className="stat" onClick={() => navigate(to)} key={field}>
-            <div>
-              <Icon size={20} />
-              <ArrowUpRight size={17} />
-            </div>
-            <strong>{data?.[field] ?? "—"}</strong>
-            <span>{name}</span>
-          </button>
-        ))}
-      </div>
-      <div className="overview-grid">
-        <section className="panel trust-panel">
-          <span className="pill">The control path</span>
-          <h2>
-            One decision.
-            <br />
-            One exact policy version.
-          </h2>
-          <p>
-            A worker requests a published policy. A human approves the request.
-            The admitted run keeps that version and its evidence.
-          </p>
-          <div className="flow">
-            <span>Requested</span>
-            <ChevronRight size={14} />
-            <span>Approved</span>
-            <ChevronRight size={14} />
-            <span>Admitted</span>
-          </div>
-          <button onClick={() => navigate("requests")}>
-            Review requests <ArrowUpRight size={16} />
-          </button>
-        </section>
-        <section className="panel">
-          <div className="panel-title">
-            <h2>Two kinds of evidence</h2>
-            <History size={19} />
-          </div>
-          <div className="explain-row">
-            <span className="step-number">01</span>
-            <div>
-              <h3>Policy and decision history</h3>
-              <p>
-                Human and machine edits retain the actor, reason, exact version,
-                and transaction result.
-              </p>
-              <button className="text-button" onClick={() => navigate("audit")}>
-                Open audit explorer <ArrowUpRight size={14} />
-              </button>
-            </div>
-          </div>
-          <div className="explain-row">
-            <span className="step-number">02</span>
-            <div>
-              <h3>Kernel execution evidence</h3>
-              <p>
-                Signed records describe selected kernel decisions. Loss and
-                missing seals remain visible.
-              </p>
-              <button className="text-button" onClick={() => navigate("runs")}>
-                Inspect runs <ArrowUpRight size={14} />
-              </button>
-            </div>
-          </div>
-        </section>
-      </div>
-      <PolicyWorkflow />
-      <PolicyProfile />
-      {data?.fixture_label && (
-        <div className="fixture-banner">
-          {data.fixture_label}. These records come from disposable developer
-          acceptance.
-        </div>
-      )}
-    </>
-  );
-}
-
 export function Policies({
   actor,
   epoch,
@@ -235,7 +112,7 @@ export function Policies({
       <SectionTitle
         eyebrow="POLICY LIBRARY"
         title="Policies"
-        text="Create a draft, review its rights, and publish an immutable version."
+        text="Draft and review full kernel policies. Use access profiles for SSH and Docker launches."
         action={
           can(actor, "editor") && (
             <button onClick={() => isCustomerPolicy() ? navigate("policy-builder") : setCreate(true)}>
@@ -245,8 +122,8 @@ export function Policies({
           )
         }
       />
-      <PolicyWorkflow />
-      <PolicyProfile />
+      <PolicySwitcher page="policies" />
+      <PolicyNotice />
       <div className="table-toolbar">
         <label className="search">
           <Search size={17} />
@@ -257,7 +134,7 @@ export function Policies({
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
-        <span>{data?.items.length || 0} policy families</span>
+        <span>{items.length} {items.length === 1 ? "policy" : "policies"} on this page</span>
       </div>
       {error ? (
         <ErrorBox error={error} />
@@ -265,10 +142,10 @@ export function Policies({
         <Loading />
       ) : !items.length ? (
         <Empty
-          title="Your policy library starts here"
-          text="Create the first policy draft. Its history will retain every later version."
+          title={search ? "No policies match this search" : "No full policies yet"}
+          text={search ? "Try a shorter name or clear the search." : "Each draft starts with all permissions denied. Add only what the agent needs."}
           action={
-            can(actor, "editor") && (
+            search ? <button className="secondary" onClick={()=>setSearch("")}>Clear search</button> : can(actor, "editor") && (
               <button onClick={() => isCustomerPolicy() ? navigate("policy-builder") : setCreate(true)}>Create a policy</button>
             )
           }
@@ -319,17 +196,19 @@ export function Policies({
   );
 }
 export function PolicyForm({
+  initialName = "",
   parent,
   policyID,
   onClose,
   onDone,
 }: {
+  initialName?: string;
   parent?: Version;
   policyID?: string;
   onClose: () => void;
   onDone: (id: string) => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [description, setDescription] = useState("");
   const [rights, setRights] = useState<Rights>(
     parent?.rights || {
@@ -507,8 +386,7 @@ export function PolicyDetail({
           )
         }
       />
-      <PolicyWorkflow />
-      <PolicyProfile />
+      <PolicyNotice />
       {!v ? (
         <Empty
           title="No versions"
@@ -557,6 +435,12 @@ export function PolicyDetail({
               </>
             )}
             <div className="version-actions">
+              <button className="secondary" onClick={() => navigate(`requests/${v.id}`)}>
+                Requests for this version
+              </button>
+              <button className="secondary" onClick={() => navigate(`audit/${v.id}`)}>
+                Audit history for this version
+              </button>
               {v.state === "draft" && can(actor, "editor") && (
                 <button disabled={documentState.loading || Boolean(documentState.error)} onClick={() => setDecision("proposed")}>
                   Submit for approval
@@ -746,15 +630,19 @@ export function Requests({
   actor,
   epoch,
   refresh,
+  versionID,
 }: {
   actor: Actor;
   epoch: number;
   refresh: () => void;
+  versionID?: string;
 }) {
-  const [filter, setFilter] = useState("pending");
-  const pg = usePaging(filter);
+  const [filter, setFilter] = useState(versionID ? "" : "pending");
+  const pg = usePaging(`${versionID || ""}:${filter}`);
+  const params = new URLSearchParams({ cursor: pg.cursor, state: filter });
+  if (versionID) params.set("version", versionID);
   const { data, error, loading } = useData<Page<Request>>(
-    `requests?cursor=${pg.cursor}&state=${filter}`,
+    `requests?${params}`,
     epoch,
   );
   const [selected, setSelected] = useState<Request>();
@@ -764,7 +652,7 @@ export function Requests({
       <SectionTitle
         eyebrow="HUMAN DECISIONS"
         title="Requests"
-        text="Compare the requested rights and approve one exact published version."
+        text={versionID ? `Requests for policy version ${short(versionID)}. Compare each request with that exact version.` : "Compare the requested rights and approve one exact published version."}
       />
       <div className="table-toolbar">
         <div className="segmented" aria-label="Request state">
@@ -935,7 +823,7 @@ function RequestReview({
     </Modal>
   );
 }
-function RequestDecision({
+export function RequestDecision({
   request: q,
   state,
   epoch,
@@ -1244,9 +1132,11 @@ export function RunDetail({
 export function AuditExplorer({
   epoch,
   actor,
+  versionID,
 }: {
   epoch: number;
   actor: Actor;
+  versionID?: string;
 }) {
   const [draft, setDraft] = useState({
     actor: "",
@@ -1255,6 +1145,7 @@ export function AuditExplorer({
     action: "",
     after: "",
     before: "",
+    version: versionID || "",
   });
   const [filter, setFilter] = useState(draft);
   const pg = usePaging(JSON.stringify(filter));
@@ -1272,7 +1163,7 @@ export function AuditExplorer({
       <SectionTitle
         eyebrow="APPEND-ONLY CHANGE LOG"
         title="Audit explorer"
-        text="Search authenticated policy, request, admission, and evidence changes."
+        text={versionID ? `Audit records bound to policy version ${short(versionID)}.` : "Search authenticated policy, request, admission, and evidence changes."}
         action={
           can(actor, "auditor") && (
             <a
